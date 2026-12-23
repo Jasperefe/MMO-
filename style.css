@@ -172,3 +172,5 @@ body.talking #log,body.talking #say,body.cine #tags{display:none}
 @media (max-height:330px){.box{max-height:calc(100% - 4px)}.box header{padding-top:5px;padding-bottom:1px}.lr{gap:2px;padding-bottom:7px}.lr p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.lr h4{font-size:20px}.lr p,.lr li{font-size:14px;line-height:1.250}.lr ul{gap:1px}.lr .big{padding:7px 18px 9px;font-size:18px;box-shadow:0 4px 0 #b23a28}.tiles button{height:48px}.ll h3{margin:6px 0 4px}}
 @media (max-height:470px) and (max-width:760px){#tide b{display:none}#tide div{min-width:58px}#mission{left:calc(300px + var(--sl))}#vit{max-width:180px}}
 @media (min-height:471px) and (max-width:900px){#mission{width:min(250px,34vw)}}
+
+body:has(#panel:not([hidden])) #card{display:none!important}

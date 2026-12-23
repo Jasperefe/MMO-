@@ -77,7 +77,7 @@ export class UI {
   // ---- panels ----
   open(kind, title, body, foot) { const g = this.g, P = this.h.panel; this.pan = kind; this.sayBar(false); if (g.mode !== 'title') g.mode = 'menu'; g.input.on = false; document.exitPointerLock?.(); const x = el('button', 'x'); x.append(icon('close', 22)); x.ariaLabel = 'Close'; x.onclick = () => this.close(); P.replaceChildren(el('div', 'box ' + kind + (this.still ? ' still' : ''), null, [el('header', '', null, [el('h2', '', title), x]), el('div', 'body', null, [body].flat()), foot && el('footer', '', null, [foot].flat())])); P.hidden = false; if (this.still) return; g.audio.openUI(); x.focus({ preventScroll: true }); }
   close() { const g = this.g; if (!this.pan) return; this.pan = null; this.h.panel.hidden = true; g.audio.click(); if (g.mode === 'menu') { g.mode = 'play'; g.input.on = true; g.input.end(); if (g.input.ever) g.input.grab(); } g.endLook?.(); this.onClose?.(); this.onClose = null; }
-  refresh() { this.tb && (this.tb.whistle.hidden = !this.g.save.flags.whistle || !!this.g.levels?.run, this.tb.hook.hidden = !this.g.save.flags.hook, this.tb.hit.hidden = !this.g.save.flags.hook); this.sb && (this.sb.build.hidden = !this.onCay(), this.sb.say.hidden = this.g.input.touch); }
+  refresh() { this.tb && (this.tb.whistle.hidden = !this.g.save.flags.whistle || !!this.g.levels?.run, this.tb.hook.hidden = !this.g.save.flags.hook, this.tb.hit.hidden = !this.g.save.flags.hook); this.sb && (this.sb.build.hidden = !this.onCay(), this.sb.say.hidden = this.g.input.touch || !this.g.net?.on); }
   onCay() { const g = this.g, p = g.player?.pos, c = PLACES.cay; return !!g.save.flags.build && !!p && !g.levels?.run && Math.hypot(p.x - c.x, p.z - c.z) < 42; }
 
   // ---- other people ----
