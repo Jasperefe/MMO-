@@ -39,7 +39,7 @@ class Grow { constructor(T, n = 4096) { this.T = T; this.a = new T(n); this.n = 
 export class Kit {
   constructor(seed = 1, solids = null) {
     this.P = new Grow(Float32Array); this.N = new Grow(Float32Array); this.C = new Grow(Float32Array); this.A = new Grow(Float32Array); this.I = new Grow(Uint32Array); this.V = 0;
-    this.m = new THREE.Matrix4(); this.st = []; this.r = rng(seed); this.solids = solids; this.tag = null; this.lod = 1;
+    this.m = new THREE.Matrix4(); this.st = []; this.r = rng(seed); this.solids = solids; this.tag = null; this.lod = 1; this.auto = false;
   }
   // Work inside a moved and turned space
   at(x, y, z, ry, fn, s = 1, rx = 0, rz = 0) {
@@ -67,23 +67,25 @@ export class Kit {
     this.V += c; return this;
   }
   _M(x, y, z, o) { _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); const s = o.s ?? 1; return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(_e), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s)); }
+  // Anything big enough to bump into is solid, unless it is told not to be or it moves in the wind
+  firm(o, M, w, h, d) { if (!this.solids) return false; if (o.hit != null) return !!o.hit; if (!this.auto || o.ghost || o.sway || o.glow > 1.5) return false; const e = this.m.elements, k = Math.hypot(e[0], e[1], e[2]) * (typeof o.s === 'number' ? o.s : 1), q = [w * k, h * k, d * k].sort((a, b) => a - b); return q[0] > .09 && q[1] > .16 && q[2] > .4; }
   // Boxes and cylinders stand on (x, y, z) unless o.c is set, which centres them
   box(w, h, d, x, y, z, color, o = {}) {
     const M = this._M(x, y, z, o); if (!o.c) M.multiply(_m.makeTranslation(0, h / 2, 0)); const b = o.b ?? Math.min(.05, Math.min(w, h, d) * .2);
-    if (o.hit && this.solids) this.solids.box(new THREE.Matrix4().multiplyMatrices(this.m, M), w, h, d, o.tag || this.tag);
+    if (this.firm(o, M, w, h, d)) this.solids.box(new THREE.Matrix4().multiplyMatrices(this.m, M), w, h, d, o.tag || this.tag);
     if (o.ghost) return this;
     return this.add(memo(`b${w},${h},${d},${b}`, () => bevelBox(w, h, d, b)), color, o, M);
   }
   cyl(rt, rb, h, x, y, z, color, o = {}) {
     const M = this._M(x, y, z, o); if (!o.c) M.multiply(_m.makeTranslation(0, h / 2, 0)); const s = o.seg || 12;
-    if (o.hit && this.solids) this.solids.cyl(new THREE.Matrix4().multiplyMatrices(this.m, M), Math.max(rt, rb), h, o.tag || this.tag);
+    if (this.firm(o, M, Math.max(rt, rb) * 2, h, Math.max(rt, rb) * 2)) { const W = new THREE.Matrix4().multiplyMatrices(this.m, M), e = W.elements, q = Math.max(rt, rb); if (Math.abs(e[5]) / Math.hypot(e[4], e[5], e[6]) > .93) this.solids.cyl(W, q, h, o.tag || this.tag); else this.solids.bar(new THREE.Vector3(0, -h / 2, 0).applyMatrix4(W), new THREE.Vector3(0, h / 2, 0).applyMatrix4(W), q * Math.hypot(e[0], e[1], e[2]), o.tag || this.tag); }
     if (o.ghost) return this;
     return this.add(memo(`c${rt},${rb},${h},${s},${o.open},${o.hs || 1}`, () => new THREE.CylinderGeometry(rt, rb, h, s, o.hs || 1, !!o.open)), color, o, M);
   }
   cone(r, h, x, y, z, color, o = {}) { return this.cyl(0, r, h, x, y, z, color, o); }
   ball(rx, ry, rz, x, y, z, color, o = {}) {
     const s = this.lod < 1 ? Math.max(5, Math.round((o.seg || 14) * .6)) : o.seg || 14, half = o.half, M = this._M(x, y, z, o).multiply(new THREE.Matrix4().makeScale(rx, ry, rz));
-    if (o.hit && this.solids) this.solids.dome(new THREE.Matrix4().multiplyMatrices(this.m, this._M(x, y, z, o)), rx, ry, rz, o.tag || this.tag);
+    if (this.firm(o, M, rx * 2, ry * 2, rz * 2)) this.solids.dome(new THREE.Matrix4().multiplyMatrices(this.m, this._M(x, y, z, o)), rx, ry, rz, o.tag || this.tag);
     return this.add(memo(`s${s},${half}`, () => new THREE.SphereGeometry(1, s, Math.max(6, Math.round(s * .65)), 0, TAU, 0, half ? Math.PI / 2 : Math.PI)), color, o, M);
   }
   torus(R, r, x, y, z, color, o = {}) { return this.add(memo(`t${R},${r},${o.arc || 0},${o.seg || 20}`, () => new THREE.TorusGeometry(R, r, o.sides || 8, o.seg || 20, o.arc || TAU)), color, o, this._M(x, y, z, o)); }
@@ -92,6 +94,7 @@ export class Kit {
   tube(pts, rad, color, o = {}) {
     const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), !!o.closed), lw = this.lod < 1 && !o.closed, seg = lw ? Math.max(2, Math.round((o.seg || pts.length * 4) * .45)) : o.seg || pts.length * 4, sd = lw ? Math.max(3, Math.round((o.sides || 7) * .62)) : o.sides || 7, g = new THREE.TubeGeometry(cv, seg, 1, sd, !!o.closed), P = g.attributes.position, q = new THREE.Vector3();
     for (let i = 0; i <= seg; i++) { cv.getPointAt(i / seg, q); const r = typeof rad === 'function' ? rad(i / seg) : rad; for (let j = 0; j <= sd; j++) { const k = i * (sd + 1) + j; P.setXYZ(k, q.x + (P.getX(k) - q.x) * r, q.y + (P.getY(k) - q.y) * r, q.z + (P.getZ(k) - q.z) * r); } }
+    if (this.solids && (o.hit || this.auto && !o.sway && o.hit == null)) { const e = this.m.elements, ks = Math.hypot(e[0], e[1], e[2]), N = Math.max(2, Math.ceil(cv.getLength() / .8)), W = []; for (let i = 0; i <= N; i++) W.push(cv.getPointAt(i / N).applyMatrix4(this.m)); for (let i = 0; i < N; i++) { const r = (typeof rad === 'function' ? rad((i + .5) / N) : rad) * ks; if (r > .075 || o.hit) this.solids.bar(W[i], W[i + 1], r, o.tag || this.tag); } }
     return this.add(g, color, o, null);
   }
   // A curved sheet from a function of (u, v): sails, banners, leaves
@@ -127,4 +130,6 @@ export class Kit {
 }
 
 // Quick one-off model
-export const model = (fn, seed = 1, lod = 1) => { const k = new Kit(seed); k.lod = lod; fn(k); return k.build(); };
+// remembers which of its parts are solid, so every copy of it can be solid too
+class Shape { constructor() { this.l = []; } box(M, w, h, d, t) { this.l.push(['box', M, w, h, d, t]); } cyl(M, r, h, t) { this.l.push(['cyl', M, r, h, t]); } dome(M, a, b, c, t) { this.l.push(['dome', M, a, b, c, t]); } bar(a, b, r, t) { this.l.push(['bar', a, b, r, t]); } }
+export const model = (fn, seed = 1, lod = 1) => { const q = new Shape(), k = new Kit(seed, q); k.lod = lod; fn(k); const g = k.build(); if (q.l.length) g.userData.hits = q.l; return g; };

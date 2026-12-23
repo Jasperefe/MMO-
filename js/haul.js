@@ -27,8 +27,9 @@ export class Haul {
   get clock() { const g = this.g; return g.net.on ? g.net.A : g.tide.abs; }
   total() { let t = this.mine; for (const q of this.theirs.values()) t += q.n; return t; }
   many() { let n = this.pull >= 0 ? 1 : 0; for (const q of this.theirs.values()) if (q.on) n++; return n; }
-  seed(k) {
-    this.k = k; this.mine = 0; this.theirs.clear(); this.open = 0; this.rise = 0; this.told = false; this.let(); const s = this.spot(k); this.on = !!s; if (!s) return; [this.x, this.y, this.z] = s; this.G.position.set(this.x, this.y, this.z); this.G.rotation.y = k * 1.7; this.G.visible = true; this.sand.visible = true; this.M.position.y = -.35; this.M.rotation.set(0, 0, 0); this.M.scale.setScalar(1); for (const o of this.g.net.peers.values()) if (o.data) this.take(o, o.data);
+  drop(x, z) { this.seed(this.g.tide.k, [x, this.g.ground.at(x, z), z]); this.told = true; }
+  seed(k, at) {
+    this.k = k; this.mine = 0; this.theirs.clear(); this.open = 0; this.rise = 0; this.told = false; this.let(); const s = at || this.spot(k); this.on = !!s; if (!s) return; [this.x, this.y, this.z] = s; this.G.position.set(this.x, this.y, this.z); this.G.rotation.y = k * 1.7; this.G.visible = true; this.sand.visible = true; this.M.position.y = -.35; this.M.rotation.set(0, 0, 0); this.M.scale.setScalar(1); for (const o of this.g.net.peers.values()) if (o.data) this.take(o, o.data);
   }
   hide() { this.on = false; this.G.visible = this.beam.visible = false; this.let(); }
 

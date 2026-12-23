@@ -32,6 +32,7 @@ export class Pearl {
   // ---- who is playing ----
   people() { const N = this.g.net, L = []; if (N.on) for (const o of N.peers.values()) if (o.pb && !o.mute && N.now() - o.heard < 3) L.push(o); return L; }
   inside(p, m = 0) { return Math.abs(p.x - P.x) < P.W + m && Math.abs(p.z - P.z) < P.L + m; }
+  get win() { return this.g.levels.run?.D.sport ? 3 : WIN; }
   get live() { const T = this.g.tide; return this.k === T.k && T.phase === 2 && T.left > END; }
   fresh(k) { this.k = k; this.over = false; this.seq = 0; this.mine = true; this.owner = ''; this.score = [0, 0]; this.st = 0; this.tt = 0; this.last = null; this.kickoff(); for (const o of this.g.net.peers.values()) if (o.data) this.take(o, o.data, this.g.net.now()); }
   kickoff() { const b = this.B; b.x = P.x; b.z = P.z; b.y = this.y0 + R; b.vx = b.vy = b.vz = 0; this.fix = null; }
@@ -42,7 +43,7 @@ export class Pearl {
   leave(msg) { const g = this.g; if (!this.on) return; this.on = false; this.dismiss(); g.ui.score(null); if (msg) g.ui.toast(msg, 'info'); }
   cast() { this.queue = [[0, this.team, 6.1, .8], [1, 1 - this.team, 4.7, .3], [2, 1 - this.team, 4.4, .8]]; }
   dismiss() { for (const a of this.crew) { this.g.fx.burst(a.x, a.y + .8, a.z, 10, { color: '#f3e6cc', size: .5, speed: 2, life: .6, a: .7, grow: .6 }); a.av.dispose(); } this.crew = []; this.queue = []; }
-  hire() { const g = this.g, [i, team, top, role] = this.queue.shift(), s = -WAY[team], [name, look] = CREW[i], x = P.x + (i - 1) * 4.5, z = P.z + s * P.L * .55, lv = clamp((g.save.stats.pearlwins || 0) / 6); this.crew.push({ name, team, role, x, z, y: g.ground.at(x, z), vx: 0, vz: 0, yaw: s > 0 ? Math.PI : 0, lv, top: top + lv * 2.4 * (team === this.team ? .25 : 1), err: team === this.team ? .22 : lerp(.60, .14, lv), cool: 0, think: 0, tx: x, tz: z, lane: (i - 1) * 4, wait: 1.4 + i * .1, av: new Avatar(g.scene, look, { who: name.toLowerCase(), beat: i, floor: (x, z, m) => g.floorAt(x, z, m) }) }); g.fx.burst(x, g.ground.at(x, z) + .8, z, 10, { color: '#f3e6cc', size: .5, speed: 2, life: .6, a: .7, grow: .6 }); }
+  hire() { const g = this.g, [i, team, top, role] = this.queue.shift(), s = -WAY[team], [name, look] = CREW[i], x = P.x + (i - 1) * 4.5, z = P.z + s * P.L * .55, lv = g.levels.run ? g.levels.hard.sport : clamp((g.save.stats.pearlwins || 0) / 6); this.crew.push({ name, team, role, x, z, y: g.ground.at(x, z), vx: 0, vz: 0, yaw: s > 0 ? Math.PI : 0, lv, top: top + lv * 2.4 * (team === this.team ? .25 : 1), err: team === this.team ? .22 : lerp(.60, .14, lv), cool: 0, think: 0, tx: x, tz: z, lane: (i - 1) * 4, wait: 1.4 + i * .1, av: new Avatar(g.scene, look, { who: name.toLowerCase(), beat: i, floor: (x, z, m) => g.floorAt(x, z, m) }) }); g.fx.burst(x, g.ground.at(x, z) + .8, z, 10, { color: '#f3e6cc', size: .5, speed: 2, life: .6, a: .7, grow: .6 }); }
 
   // ---- the pearl ----
   own(who) { this.last = who; if (!this.mine) { this.mine = true; this.owner = ''; this.fix = null; } this.seq++; this.g.net.acc = 9; }
@@ -85,7 +86,7 @@ export class Pearl {
       if (L.length && L.every(o => o.pb.team === this.team) && L.every(o => o.id < g.net.me) && (this.lone = (this.lone || 0) + dt) > 1) { this.lone = 0; this.team = 1 - this.team; g.ui.title(`You are ${TEAM[this.team].name}`, 'To make it fair', 0, 2.4); this.show(); }
       if (T.left <= END + .1) { this.full(); this.leave(); g.ui.toast('Full time! Now run, the sea is on its way.', 'bad'); return; } if (!this.inside(me, 13) || p.mount) { if ((this.out += dt) > 1.2) this.leave('You left the game'); } else this.out = 0;
     }
-    if (this.mine) { if (this.on && this.st === 1 && this.tt > 2.8) { if (Math.max(...this.score) >= WIN) { this.st = 2; this.tt = 0; this.full(); } else { this.st = 0; this.kickoff(); } this.seq++; } else if (this.st === 2 && this.tt > 7) { if (T.left > 45 && this.on) { this.restart(); this.show(); } else if (this.on) this.leave(); } }
+    if (this.mine) { if (this.on && this.st === 1 && this.tt > 2.8) { if (Math.max(...this.score) >= this.win) { this.st = 2; this.tt = 0; this.full(); } else { this.st = 0; this.kickoff(); } this.seq++; } else if (this.st === 2 && this.tt > 7) { if (T.left > 45 && this.on) { this.restart(); this.show(); } else if (this.on) this.leave(); } }
     else if (g.net.on && g.net.now() - this.heard > 1.4 && this.on && L.every(o => o.id > g.net.me)) { this.mine = true; this.seq++; } // whoever had it has gone
     if (this.fix) { const k = 1 - Math.exp(-13 * dt), f = this.fix; b.x += f.x * k; b.y += f.y * k; b.z += f.z * k; f.x *= 1 - k; f.y *= 1 - k; f.z *= 1 - k; }
     const n = Math.max(1, Math.ceil(dt / .0125)); for (let i = 0; i < n; i++) this.roll(dt / n);

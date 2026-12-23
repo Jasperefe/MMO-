@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { model } from './kit.js';
 import { patch } from './gfx.js';
-import { ISLES, HALF } from './world.js';
+import { ISLES, HALF, laneD } from './world.js';
 import { TAU, rng, clamp, smooth, lerp } from './core.js';
 
 const LV = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -22,6 +22,7 @@ export const kelpMat = patch(LV(), {
     float hh=w.y-b0.y, room=max(tideAt(b0.xz,0.)-b0.y,.22+.12*sin(b0.x*3.)), over=max(hh-room,0.);
     float a=b0.x*1.7+b0.z*2.3, k=hh*.055; vec2 g=vec2(sin(uTime*.9+hh*.55+a),cos(uTime*.7+hh*.5+a*1.3));
     w.xz+=g*k*(over>0.?.3:1.); w.y-=over*.97; w.xz+=vec2(cos(a),sin(a))*over*.8;
+    vec2 pf=w.xz-uPlayer.xz; float pd=length(pf), pk=smoothstep(1.25,.2,pd)*smoothstep(2.2,1.1,abs(w.y-uPlayer.y-.75))*smoothstep(0.,.5,hh); w.xz+=pf/max(pd,.05)*pk*.75;
   }`,
 });
 
@@ -93,17 +94,18 @@ const glass = (s, stem, tip, q = 1) => model(k => {
   grow([0, -.4, 0], [0, 1, 0], r.range(1.9, 2.6), .30, 0);
 }, s, q);
 
-const bush = s => model(k => { for (let i = 0; i < 3; i++) { const x = k.r.range(-.5, .5), z = k.r.range(-.5, .5), R = k.r.range(.45, .7); k.ball(R * .8, R * .6, R * .8, x, R * .55, z, '#3a6d38', { seg: 8 }); k.leaves(x, R * .6, z, R, R * .8, R, 44, .36, '#4b8a40', '#bfe07a', { cut: -.35 }); } }, s);
+const bush = s => model(k => { for (let i = 0; i < 3; i++) { const x = k.r.range(-.5, .5), z = k.r.range(-.5, .5), R = k.r.range(.45, .7); k.ball(R * .8, R * .6, R * .8, x, R * .55, z, '#3a6d38', { seg: 8, hit: 1, tag: 'bush' }); k.leaves(x, R * .6, z, R, R * .8, R, 44, .36, '#4b8a40', '#bfe07a', { cut: -.35 }); } }, s);
 const flower = (s, col) => model(k => { for (let i = 0; i < 7; i++) { const x = k.r.range(-.5, .5), z = k.r.range(-.5, .5), h = k.r.range(.28, .6); k.tube([[x, 0, z], [x + .03, h, z]], .013, '#5d9a45', { seg: 2, sides: 3, sway: .3 }); for (let j = 0; j < 5; j++) { const a = j / 5 * TAU; k.surf((u, v) => { const m = (u - .5) * .1 * Math.sin(Math.PI * (v * .8 + .2)), c = Math.cos(a), q = Math.sin(a), d = v * .12; return [x + .03 + c * d - q * m, h + .02 + v * .035, z + q * d + c * m]; }, 1, 2, col, { sway: .3, j: .1 }); } k.ball(.032, .025, .032, x + .03, h + .03, z, '#ffd766', { seg: 5, sway: .3 }); } }, s);
 const fern = s => model(k => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + k.r(), L = k.r.range(.7, 1.1), c = Math.cos(a), q = Math.sin(a); k.surf((u, v) => { const m = u * 2 - 1, w = .17 * Math.sin(Math.PI * Math.min(1, v * .9 + .1)) * (Math.round(v * 8) % 2 ? 1 : .55); return [c * L * v - q * m * w, Math.sin(v * 2.1) * .52 * L, q * L * v + c * m * w]; }, 2, 8, '#58a34a', { sway: .5, g: [.6, 1.25], j: .12 }); } }, s);
-const shroom = (s, cap, gl) => model(k => { for (let i = 0; i < 4; i++) { const x = k.r.range(-.35, .35), z = k.r.range(-.35, .35), h = k.r.range(.18, .55), R = h * .55; k.cyl(R * .2, R * .28, h, x, 0, z, '#efe2d2', { seg: 7 }); k.ball(R, R * .75, R, x, h * .92, z, cap, { seg: 10, half: 1, glow: gl, g: [.8, 1.15] }); } }, s);
-const rock = (s, a, b, moss) => model(k => {
+const shroom = (s, cap, gl) => model(k => { for (let i = 0; i < 4; i++) { const x = k.r.range(-.35, .35), z = k.r.range(-.35, .35), h = k.r.range(.18, .55), R = h * .55; k.cyl(R * .2, R * .28, h, x, 0, z, '#efe2d2', { seg: 7 }); k.ball(R, R * .75, R, x, h * .92, z, cap, { seg: 10, half: 1, glow: gl, g: [.8, 1.15], hit: h > .3, tag: 'bush' }); } }, s);
+const rock = (s, a, b, moss) => { let K; const G = model(k => { K = k;
   const r = k.r, q = [r() * 9, r() * 9, r() * 9], g = new THREE.IcosahedronGeometry(1, 2), P = g.attributes.position, sx = r.range(.8, 1.25), sy = r.range(.75, 1.15), sz = r.range(.8, 1.2);
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + .16 * Math.sin(x * 3.1 + q[0]) + .13 * Math.sin(y * 4.3 + q[1]) + .13 * Math.sin(z * 3.7 + q[2]), f = Math.max(-.35, y) * n; P.setXYZ(i, x * n * sx, f * sy, z * n * sz); }
   const NN = g.attributes.normal; for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3(P.getX(i) / (sx * sx), P.getY(i) / (sy * sy) + .1, P.getZ(i) / (sz * sz)).normalize(); v.x += .22 * Math.sin(P.getY(i) * 6 + q[0]); v.z += .22 * Math.sin(P.getX(i) * 6 + q[1]); v.normalize(); NN.setXYZ(i, v.x, v.y, v.z); }
   const A = new THREE.Color(a), B = new THREE.Color(b), M = new THREE.Color(moss);
+  k.wide = new Float32Array(16); k.tall = 0; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q2 = ((Math.atan2(z, x) / TAU + 1) % 1) * 16, d = Math.hypot(x, z); k.tall = Math.max(k.tall, y); if (y > 0) for (const j of [Math.floor(q2) % 16, Math.ceil(q2) % 16]) k.wide[j] = Math.max(k.wide[j], d); }
   k.add(g, (x, y, z) => { const c = A.clone().lerp(B, clamp(.5 + .5 * Math.sin(y * 9 + x * 2))); return y > .35 * sy ? c.lerp(M, smooth(.35 * sy, .75 * sy, y + Math.sin(x * 5 + z * 4) * .12)) : c; }, { j: 0 });
-}, s);
+}, s); G.userData.wide = K.wide; G.userData.tall = K.tall; return G; };
 
 // Patches of reef, each a little garden of several corals
 const PINKS = ['#ff6f7d', '#ff9a5c', '#ffd15c', '#c46bd6', '#5fd6c8', '#f2f0e6', '#ff5f9e'];
@@ -112,15 +114,18 @@ const reef = (s, far) => model(k => {
   for (let n = 0; n < 9; n++) {
     const a = r() * TAU, d = Math.sqrt(r()) * 2.6, x = Math.cos(a) * d, z = Math.sin(a) * d, t = n % 5, c = r.pick(PINKS), sc = r.range(.7, 1.3);
     if (t === 0) { // brain coral
-      const R = .5 * sc; k.ball(R, R * .72, R, x, -.05, z, (px, py, pz) => new THREE.Color(c).multiplyScalar(.72 + .38 * Math.abs(Math.sin(px * 9 + Math.sin(pz * 8) * 2))), { seg: far ? 7 : 16, glow: .1 });
+      const R = .5 * sc; k.ball(R, R * .72, R, x, -.05, z, (px, py, pz) => new THREE.Color(c).multiplyScalar(.72 + .38 * Math.abs(Math.sin(px * 9 + Math.sin(pz * 8) * 2))), { seg: far ? 7 : 16, glow: .1, hit: 1, tag: 'reef' });
     } else if (t === 1) { // tubes
-      for (let i = 0; i < 6; i++) { const b = r() * TAU, e = r() * .32 * sc, h = r.range(.45, 1.15) * sc, X = x + Math.cos(b) * e, Z = z + Math.sin(b) * e, R = r.range(.07, .12) * sc; k.cyl(R * 1.15, R * .8, h, X, -.1, Z, c, { seg: far ? 4 : 8, open: 1, g: [.55, 1.15], glow: .12 }); if (!far) k.torus(R * 1.1, R * .25, X, h - .1, Z, '#fff0d8', { rx: Math.PI / 2, seg: 8, sides: 4, glow: .55 }); }
+      let tall = 0;
+      for (let i = 0; i < 6; i++) { const b = r() * TAU, e = r() * .32 * sc, h = r.range(.45, 1.15) * sc, X = x + Math.cos(b) * e, Z = z + Math.sin(b) * e, R = r.range(.07, .12) * sc; tall = Math.max(tall, h); k.cyl(R * 1.15, R * .8, h, X, -.1, Z, c, { seg: far ? 4 : 8, open: 1, g: [.55, 1.15], glow: .12 }); if (!far) k.torus(R * 1.1, R * .25, X, h - .1, Z, '#fff0d8', { rx: Math.PI / 2, seg: 8, sides: 4, glow: .55 }); }
+      k.cyl(.36 * sc, .36 * sc, tall, x, -.1, z, 0, { ghost: 1, hit: 1, tag: 'reef' });
     } else if (t === 2) { // sea fan
-      const tilt = r() * TAU, H = 1.05 * sc; for (let i = 0; i < 9; i++) { const f = (i / 8 - .5) * 2, L = H * (1 - f * f * .35), ex = Math.sin(f * 1.15) * L, ey = Math.cos(f * 1.15) * L, ca = Math.cos(tilt), sa = Math.sin(tilt); k.tube([[x, -.1, z], [x + ex * .45 * ca, ey * .55, z + ex * .45 * sa], [x + ex * ca, ey, z + ex * sa]], q => lerp(.045, .014, q) * (far ? 1.7 : 1), c, { seg: sg, sides: 3, glow: .22, g: [.6, 1.2], sway: .12 }); for (let j = 1; j < 4 && !far; j++) { const u = j / 4, X = x + ex * u * ca, Y = ey * u, Z = z + ex * u * sa, g2 = f > 0 ? 1 : -1; k.tube([[X, Y, Z], [X + g2 * .18 * ca, Y + .14, Z + g2 * .18 * sa]], .014, c, { seg: 1, sides: 3, glow: .3, sway: .12 }); } }
+      const tilt = r() * TAU, H = 1.05 * sc; k.box(1.5 * H, .92 * H, .18, x, -.1, z, 0, { ghost: 1, hit: 1, tag: 'reef', ry: -tilt }); for (let i = 0; i < 9; i++) { const f = (i / 8 - .5) * 2, L = H * (1 - f * f * .35), ex = Math.sin(f * 1.15) * L, ey = Math.cos(f * 1.15) * L, ca = Math.cos(tilt), sa = Math.sin(tilt); k.tube([[x, -.1, z], [x + ex * .45 * ca, ey * .55, z + ex * .45 * sa], [x + ex * ca, ey, z + ex * sa]], q => lerp(.045, .014, q) * (far ? 1.7 : 1), c, { seg: sg, sides: 3, glow: .22, g: [.6, 1.2], sway: .12 }); for (let j = 1; j < 4 && !far; j++) { const u = j / 4, X = x + ex * u * ca, Y = ey * u, Z = z + ex * u * sa, g2 = f > 0 ? 1 : -1; k.tube([[X, Y, Z], [X + g2 * .18 * ca, Y + .14, Z + g2 * .18 * sa]], .014, c, { seg: 1, sides: 3, glow: .3, sway: .12 }); } }
     } else if (t === 3) { // staghorn
       for (let i = 0; i < 6; i++) { const b = i / 6 * TAU + r(), L = r.range(.5, .95) * sc, X = x + Math.cos(b) * L * .55, Z = z + Math.sin(b) * L * .55; k.tube([[x, -.1, z], [lerp(x, X, .5), L * .45, lerp(z, Z, .5)], [X, L, Z]], q => lerp(.075, .035, q) * sc, c, { seg: sg, sides: sd, g: [.6, 1.1], glow: .1 }); k.ball(.055 * sc, .055 * sc, .055 * sc, X, L, Z, '#fff4dc', { seg: far ? 3 : 6, glow: 1.1 }); }
+      k.cyl(.40 * sc, .40 * sc, .82 * sc, x, -.1, z, 0, { ghost: 1, hit: 1, tag: 'reef' });
     } else { // anemone
-      k.cyl(.2 * sc, .26 * sc, .28 * sc, x, -.05, z, '#8a3f6b', { seg: far ? 5 : 10 }); for (let i = 0; i < 16; i++) { if (far && i % 3) { continue; } const b = i * 2.4, e = Math.sqrt(i / 16) * .2 * sc, X = x + Math.cos(b) * e, Z = z + Math.sin(b) * e; k.tube([[X, .2 * sc, Z], [X + Math.cos(b) * .08, .42 * sc, Z + Math.sin(b) * .08], [X + Math.cos(b) * .2, .52 * sc, Z + Math.sin(b) * .2]], q => lerp(.034, .02, q) * (far ? 2 : 1), c, { seg: far ? 1 : 3, sides: 3, glow: .5, sway: .5 }); }
+      k.cyl(.2 * sc, .26 * sc, .28 * sc, x, -.05, z, '#8a3f6b', { seg: far ? 5 : 10 }); k.cyl(.24 * sc, .24 * sc, .5 * sc, x, -.05, z, 0, { ghost: 1, hit: 1, tag: 'reef' }); for (let i = 0; i < 16; i++) { if (far && i % 3) { continue; } const b = i * 2.4, e = Math.sqrt(i / 16) * .2 * sc, X = x + Math.cos(b) * e, Z = z + Math.sin(b) * e; k.tube([[X, .2 * sc, Z], [X + Math.cos(b) * .08, .42 * sc, Z + Math.sin(b) * .08], [X + Math.cos(b) * .2, .52 * sc, Z + Math.sin(b) * .2]], q => lerp(.034, .02, q) * (far ? 2 : 1), c, { seg: far ? 1 : 3, sides: 3, glow: .5, sway: .5 }); }
     }
   }
 }, s);
@@ -167,14 +172,15 @@ export class Flora {
   kept(x, z) { return KEEP.some(([a, b, r]) => Math.hypot(x - a, z - b) < r); }
   clash(x, z, gap) { return this.used.some(([a, b, g]) => Math.abs(a - x) < 8 && Math.hypot(a - x, b - z) < Math.max(gap, g) * .5 + gap * .5); }
   put(geo, pts, o) {
-    if (!pts.length) return; const pair = Array.isArray(geo) ? geo : null; if (pair) geo = pair[0]; const m = new THREE.InstancedMesh(geo, o.mat, pts.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), r = this.r, c = new THREE.Color();
+    if (!pts.length) return; const pair = Array.isArray(geo) ? geo : null; if (pair) geo = pair[0]; const shown = o.part < 1 ? Math.max(1, Math.round(pts.length * o.part)) : pts.length; const m = new THREE.InstancedMesh(geo, o.mat, pts.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), r = this.r, c = new THREE.Color();
     pts.forEach(([x, y, z], i) => {
-      const k = r.range(...(o.s || [1, 1])), ya = o.yaw != null ? o.yaw + r.range(-.35, .35) : r() * TAU; e.set(r.range(-.05, .05), ya, r.range(-.05, .05)); q.setFromEuler(e); if (o.lean) q.premultiply(LQ.setFromUnitVectors(UP, this.g.normal(x, z, LN))); M.compose(p.set(x, y - (o.sink || 0) * k, z), q, s.set(k, k * r.range(.92, 1.1), k)); const bare = y < -3 && onPitch(x, z, 1.5 + k); if (bare) M.scale(s.setScalar(0)); m.setMatrixAt(i, M);
+      const k = r.range(...(o.s || [1, 1])), ya = o.yaw != null ? o.yaw + r.range(-.35, .35) : r() * TAU; e.set(r.range(-.05, .05), ya, r.range(-.05, .05)); q.setFromEuler(e); if (o.lean) q.premultiply(LQ.setFromUnitVectors(UP, this.g.normal(x, z, LN))); M.compose(p.set(x, y - (o.sink || 0) * k, z), q, s.set(k, k * r.range(.92, 1.1), k)); const bare = y < -3 && (onPitch(x, z, 1.5 + k) || (o.dome || geo.userData.hits) && laneD(x, z) < 5 + k * (o.dome ? 1 : 2)) || Math.hypot(x + 35.2, z - 172.6) < 1.4; /* the pitch, the race course and Tansy's feet stay clear */ if (bare) M.scale(s.setScalar(0)); m.setMatrixAt(i, M);
       if (o.tint) m.setColorAt(i, c.set(r.pick(o.tint)));
       if (bare) return; if (o.solid) this.sol.cyl(new THREE.Matrix4().makeTranslation(x, y + 2, z), o.solid * k, 5, 'tree');
-      if (o.dome && k > .55) this.sol.dome(new THREE.Matrix4().makeTranslation(x, y - (o.sink || 0) * k, z), o.dome * k * 1.05, .78 * k, o.dome * k * 1.05, 'rock');
+      if (o.dome) this.sol.rock(x, y - (o.sink || 0) * k, z, geo.userData.wide.map(v => v * k * .97), geo.userData.tall * M.elements[5], ya, 'rock');
+      if (geo.userData.hits && i < shown) for (const [t, a, b, c1, d, e1] of geo.userData.hits) { const tag = t === 'dome' || t === 'box' ? e1 : t === 'bar' ? d : c1; if (t === 'bar') this.sol.bar(a.clone().applyMatrix4(M), b.clone().applyMatrix4(M), c1 * k, tag); else { const W = new THREE.Matrix4().multiplyMatrices(M, a); t === 'cyl' ? this.sol.cyl(W, b, c1, d) : this.sol[t](W, b, c1, d, tag); } }
     });
-    m.castShadow = !!o.cast; m.receiveShadow = true; m.computeBoundingSphere(); if (o.part < 1) m.count = Math.max(1, Math.round(pts.length * o.part)); m.userData.far = o.far || 1e9; if (pair) { m.userData.lod = pair; m.userData.tree = 1; } m.matrixAutoUpdate = false; this.scene.add(m); this.sets.push(m); return m;
+    m.castShadow = !!o.cast; m.receiveShadow = true; m.computeBoundingSphere(); m.count = shown; m.userData.far = o.far || 1e9; if (pair) { m.userData.lod = pair; m.userData.tree = 1; } m.matrixAutoUpdate = false; this.scene.add(m); this.sets.push(m); return m;
   }
   // One kind per square keeps the number of draw calls down; neighbouring squares get different kinds
   sow(geos, pts, o) {

@@ -1,0 +1,53 @@
+// The screens around the levels: what to do now, which button to press, the level list, and how it went.
+import { UI, el, icon } from './ui.js';
+import { CHAPTERS, LEVELS } from './levels.js';
+import { clamp } from './core.js';
+
+const time = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, star = (on, cls = '') => { const s = icon('star', 24); s.classList.add('st'); if (on) s.classList.add('on'); if (cls) s.classList.add(cls); return s; };
+const LENS = { race: 10, wind: 11, deep: 18, bells: 20, salt: 23 };
+export { LENS };
+
+Object.assign(UI.prototype, {
+  // ---- what to do now ----
+  mission(o) {
+    const M = this.h.mission, g = this.g; if (!o) { const n = g.levels?.top || 1; o = { n: 'Exploring', t: 'Choose a level', free: 1, dots: 0 }; } const k = JSON.stringify(o); if (k === this.shown.mi) return; const nw = this.shown.mt !== o.t; this.shown.mi = k; this.shown.mt = this.shown.gt = o.t; M.classList.toggle('free', !!o.free); M.classList.toggle('ok', !!o.ok);
+    const top = el('small', '', o.n); if (o.dots > 1) top.append(el('span', 'dots', null, Array.from({ length: o.dots }, (_, i) => el('i', i < o.i ? 'on' : i === o.i ? 'now' : '')))); M.replaceChildren(el('div', 'tp', null, [top, !o.free && !o.ok && (this.ck = el('span', 'ck', ''))]), el('b', '', o.t)); if (o.c) M.lastChild.append(el('span', 'n', o.c)); if (o.s) M.append(el('p', '', o.s)); M.title = o.free ? 'Open the levels' : 'Show me the way (H)'; this.shown.ck = null; if (nw) { M.classList.remove('new'); void M.offsetWidth; M.classList.add('new'); }
+  },
+  // The clock beside it: how long so far, against the time for a star. Where time can run out, it says so when that gets close.
+  clock() {
+    const L = this.g.levels, R = L.run; if (!R || !this.ck || R.state !== 'go') return; const all = L.left(), left = all != null && all < Math.max(31, R.D.limit < 100 ? 200 : 0) ? all : null, late = left == null && R.t > R.D.par, t = left != null ? `${time(Math.max(0, left))} left` : late ? time(R.t) : `${time(R.t)} / ${time(R.D.par)}`; if (this.shown.ck === t) return; this.shown.ck = t; this.ck.textContent = t; this.ck.classList.toggle('late', late); this.ck.classList.toggle('hot', left != null && left < 10); if (left != null && left < 10) this.g.audio.count(0); if (left != null && !R.warned && left > 20 && left < 31) { R.warned = 1; this.toast('Half a minute left', 'bad'); }
+  },
+  // ---- which button to press ----
+  coach(c, k) {
+    const E = this.h.coach, T = this.g.input.touch; for (const b of document.querySelectorAll('.want')) b.classList.remove('want'); document.body.dataset.coach = c && T ? c.show : ''; E.hidden = !c; if (!c) return; E.classList.remove('ok', 'go'); void E.offsetWidth; E.classList.add('go'); E.replaceChildren(...(T ? [] : c.k.map(q => (q.startsWith('or') ? el('span', 'or', q) : el('kbd', '', q)))), el('span', 'tx', T ? c.h : c.t)); if (T) { const b = c.show === 'stick' ? this.h.touch.querySelector('.stick') : this.tb[c.show]; b?.classList.add('want'); }
+  },
+  coachOk() { const E = this.h.coach; E.classList.add('ok'); E.prepend(icon('check', 26)); for (const b of document.querySelectorAll('.want')) b.classList.remove('want'); document.body.dataset.coach = ''; },
+  // Leave a screen on purpose, with a pause for the site if it wants one
+  async go(fn, rest = true) { this.onClose = null; this.close(); this.g.player.frozen = true; if (rest) await this.g.portal.rest(); fn(); },
+
+  // ---- the level list ----
+  levels(sel) {
+    const g = this.g, L = g.levels, top = L.top, N = LEVELS.length, cur = L.run?.n; let pick = sel || cur || top; const box = el('div', 'lv'), left = el('div', 'll'), right = el('div', 'lr');
+    const tile = n => { const m = L.stars(n), lock = n > top, b = el('button', (lock ? 'lock ' : '') + (m ? 'done ' : n === top ? 'next ' : '')); b.append(el('b', '', String(n <= N ? n : n - N)), el('span', 'sts', null, [0, 1, 2].map(i => star(i < L.count(m))))); b.ariaLabel = `${L.title(n)}, ${L.def(n).name}${lock ? ', locked' : ''}`; b.onclick = () => { g.audio.click(); pick = n; show(); }; b.dataset.n = n; return b; };
+    CHAPTERS.forEach((c, i) => { const list = LEVELS.map((d, j) => [d, j + 1]).filter(([d]) => d.ch === i); left.append(el('h3', '', c), el('div', 'tiles', null, list.map(([, n]) => tile(n)))); }); if (top > N) { const from = Math.max(N + 1, top - 9); left.append(el('h3', '', 'Moon Trials'), el('div', 'tiles', null, Array.from({ length: top - from + 1 }, (_, i) => tile(from + i)))); }
+    const show = () => {
+      const D = L.def(pick), m = L.stars(pick), lock = pick > top, best = L.st.done[pick]?.[1]; left.querySelectorAll('button').forEach(b => b.classList.toggle('sel', +b.dataset.n === pick)); const p = el('button', 'big', cur === pick ? 'Restart' : 'Play'); p.disabled = lock; p.onclick = () => this.start(pick);
+      right.replaceChildren(...[el('small', '', L.title(pick)), el('h4', '', D.name), el('p', '', lock ? `Finish level ${pick - 1} to open this one.` : D.text), el('ul', '', null, [['Finish', 1], [`In ${time(D.par)} or less`, 2], [D.star.t, 4]].map(([t, b]) => el('li', '', null, [star(m & b), el('span', '', t)]))), best && el('p', 'best', `Your best: ${time(best)}`), p].filter(Boolean));
+    }; box.append(left, right); this.open('levels', `Levels`, box); this.h.panel.querySelector('h2').append(el('span', 'tot', null, [star(1), `${L.sum()}`])); show(); left.querySelector('.sel')?.scrollIntoView({ block: 'center' });
+  },
+  start(n) { const g = this.g; if (g.mode === 'title') { this.onClose = null; this.close(); return g.play(n); } this.go(() => g.levels.play(n)); },
+
+  // ---- how it went ----
+  win(o) {
+    const g = this.g, L = g.levels, B = (t, cls, f) => { const b = el('button', cls, t); b.onclick = f; return b; }, up = this.canBuy();
+    const rows = [[1, 'Finished', time(o.t)], [2, `In ${time(o.par)} or less`, ''], [4, o.star.t, o.sv != null && !(o.m & 4) ? `${o.sv} of ${o.star.n}` : '']], have = o.m, body = [el('div', 'stars', null, [1, 2, 4].map((b, i) => { const s = star(have & b); s.style.setProperty('--d', `${.15 + i * .28}s`); return s; })), el('ul', 'res', null, rows.map(([b, t, v]) => el('li', have & b ? 'on' : '', null, [star(have & b), el('span', '', t), v && el('em', '', v)]))), el('div', 'pay', null, [icon('jar', 26), el('b', '', `+${o.pay}`), o.gift && el('span', 'gift', `New: ${o.gift}`)])];
+    const acts = [B(o.last ? 'Moon Trials' : 'Next level', 'big', () => this.go(() => L.play(o.n + 1))), B('Again', 'quiet', () => this.go(() => L.play(o.n))), up && B('Upgrades', 'quiet up', () => { this.onClose = null; this.shop('up'); this.onClose = () => this.win({ ...o, again: 1 }); }), o.look && B('Change your look', 'quiet', () => { this.onClose = null; this.create(() => this.win({ ...o, again: 1 }), 1); }), B('Levels', 'quiet', () => { this.onClose = null; this.levels(o.n + 1); this.onClose = () => this.win({ ...o, again: 1 }); })].filter(Boolean);
+    this.open('win', o.name, body, el('div', 'acts', null, acts)); const P = this.h.panel.querySelector('.box'); P.classList.toggle('still', !!o.again); this.onClose = () => L.roam(); if (!o.again) [1, 2, 4].forEach((b, i) => have & b && setTimeout(() => { if (this.pan === 'win') g.audio.gate(i * 2 + 1); }, 260 + i * 280)); acts[0].focus({ preventScroll: true });
+    const h = this.h.panel.querySelector('h2'); h.before(el('small', '', o.last ? 'You lit the lamp' : `${o.title} complete`));
+  },
+  lose(o) {
+    const g = this.g, L = g.levels, B = (t, cls, f) => { const b = el('button', cls, t); b.onclick = f; return b; }; const again = B('Try again', 'big', () => this.go(() => L.play(o.n))); this.open('lose', o.title, [el('p', '', o.text), o.tip && el('p', '', o.tip), o.easier && el('p', 'ease', 'This try is a little easier: slower monsters and more time.')], el('div', 'acts', null, [again, B('Levels', 'quiet', () => { this.onClose = null; this.levels(o.n); this.onClose = () => this.lose(o); })])); this.onClose = () => L.roam(); again.focus({ preventScroll: true });
+  },
+  // Is there anything at Bram's table you can pay for?
+  canBuy() { const s = this.g.save; return this.g.levels.top > 3 && this.cheap() <= s.bank; },
+});

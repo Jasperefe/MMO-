@@ -80,6 +80,7 @@ export class Glass {
     this.m = new THREE.InstancedMesh(geo, patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { aux: 1, rim: 1.2, key: 'glass' }), 260); this.m.frustumCulled = false; this.m.count = 0; scene.add(this.m); this.list = [];
   }
   spill(x, y, z, value, o = {}) { let n = clamp(Math.ceil(value / (value > 60 ? 6 : value > 20 ? 3 : 1)), 1, 34); const each = value / n; for (let i = 0; i < n && this.list.length < 260; i++) { const a = Math.random() * TAU, s = (o.speed || 3.4) * (.5 + Math.random() * .8); this.list.push({ x, y: y + .3, z, vx: Math.cos(a) * s, vy: 4.5 + Math.random() * 3.6, vz: Math.sin(a) * s, v: each, t: 0, wait: o.wait ?? .55 + Math.random() * .3, life: o.life || 40, sp: Math.random() * TAU }); } }
+  clear() { this.list.length = 0; this.m.count = 0; }
   update(dt) {
     const p = this.g.player.pos, L = this.list; let n = 0, got = 0;
     for (const s of L) {

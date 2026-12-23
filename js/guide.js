@@ -1,0 +1,55 @@
+// Shows new players what to do and where to go: a trail of light on the ground, and a card with the button to press.
+import * as THREE from 'three';
+import { Way, stroll } from './way.js';
+import { clamp, damp, smooth } from './core.js';
+
+const N = 34, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+// What to press, on a keyboard and on a touch screen; and how the game knows you have done it
+export const COACH = {
+  look: { t: 'Look around', k: ['Mouse'], h: 'Slide your right thumb to look around', show: 'right', ok: (g, c) => (c.a = (c.a || 0) + Math.abs(g.input.lx) + Math.abs(g.input.ly)) > (g.input.touch ? .9 : 1.4) },
+  walk: { t: 'Walk', k: ['W', 'A', 'S', 'D'], h: 'Push your left thumb up to walk', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + (Math.hypot(...g.input.move()) > .3 ? dt : 0)) > .8 },
+  jump: { t: 'Jump', k: ['Space'], h: 'Press Jump', show: 'jump', ok: g => !g.player.onGround && g.player.vel.y > 2 },
+  talk: { t: 'Talk', k: ['E'], h: 'Press the red button to talk', show: 'use', near: 3.2 },
+  hook: { t: 'Look at the shining stone, then throw your hook', k: ['F', 'or click'], h: 'Look at the shining stone, then press Hook', show: 'hook', ev: 'swings' },
+  glide: { t: 'Jump off, then jump again in the air to open your cape', k: ['Space', 'Space'], h: 'Jump off, then press Jump again in the air', show: 'jump', ev: 'glides' },
+  bell: { t: 'Ring the bell', k: ['F', 'or E'], h: 'Look at the bell and press Hook', show: 'hook' },
+  dig: { t: 'Look at the sparkles and pull three times', k: ['F', 'or click'], h: 'Look at the sparkles and press Hook three times', show: 'hook', ev: 'digs' },
+  rip: { t: 'Its shell is too hard. Rip it off with the hook', k: ['F', 'or click'], h: 'Look at the crab and press Hook to rip off its shell', show: 'hook', ev: 'shells' },
+  hit: { t: 'Now hit it', k: ['Q', 'or right click'], h: 'Now press Hit', show: 'hit', ev: 'crabs' },
+  tame: { t: 'Hook the big crab to make friends', k: ['F', 'or click'], h: 'Look at the big crab and press Hook', show: 'hook' },
+  ride: { t: 'Climb on', k: ['E'], h: 'Press the red button to climb on', show: 'use', near: 6 },
+  leap: { t: 'Skitter can jump too', k: ['Space'], h: 'Skitter can jump too. Press Jump', show: 'jump', ok: g => (g.player.mount?.off || 0) > .8 },
+  sail: { t: 'Hold forward to fill the sail, steer left and right', k: ['W', 'A', 'D'], h: 'Push your left thumb up to sail, left and right to steer', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.mount?.speed > 6 ? dt : 0)) > 1.2 },
+  fish: { t: 'Face the water and throw your line', k: ['F', 'or click'], h: 'Face the water and press Hook', show: 'hook', ok: g => !!g.player.fish },
+  dive: { t: 'Dive down. Come up before your air runs out', k: ['C'], h: 'Hold Dive to go down. Come up before your air runs out', show: 'dive', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.state === 'dive' ? dt : 0)) > 2 },
+  throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Look at an urchin and press Hook to throw it at a crab', show: 'hook', ev: 'urchins' },
+};
+
+export class Guide {
+  constructor(g) {
+    this.g = g; this.way = new Way(g); this.path = null; this.on = false; this.a = 0; this.ask = 0; this.left = 0; this.run = 0; this.job = null; const s = new THREE.Shape([[-.34, -.30], [0, .06], [.34, -.30], [.34, -.02], [0, .36], [-.34, -.02]].map(p => new THREE.Vector2(...p))), geo = new THREE.ShapeGeometry(s); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI);
+    this.m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff8a5c').multiplyScalar(1.5), side: THREE.DoubleSide, transparent: true, opacity: .95, depthWrite: false }), N); this.m.frustumCulled = false; this.m.count = 0; this.m.renderOrder = 4; g.scene.add(this.m); this.coach = null; this.did = {};
+  }
+  // Point at a place. `always` keeps the trail on; otherwise it shows when asked for, or when somebody looks lost.
+  to(at, always, mode) { const k = at ? `${at.x.toFixed(0)},${at.z.toFixed(0)},${(at.y || 0).toFixed(0)}` : ''; if (k !== this.key) { const far = !this.at || !at || Math.hypot(at.x - this.at.x, at.z - this.at.z) > 7; this.key = k; if (far) { this.path = null; this.job = null; this.best = 1e9; this.still = 0; } this.at = at; this.ask = 0; } this.always = always; this.mode = mode; }
+  show(sec = 22) { this.left = sec; this.ask = 0; if (!this.at) this.g.ui.toast('Nothing to point at here', 'info'); }
+  update(dt) {
+    const g = this.g, p = g.player, P = p.pos, A = this.at, off = g.opt.guide === 0; this.left = Math.max(0, this.left - dt); this.card(dt);
+    const d = A ? Math.hypot(A.x - P.x, A.z - P.z) : 0; if (A && g.mode === 'play' && !p.frozen && !p.fish) { if (d < this.best - 6) { this.best = d; this.still = 0; } else if ((this.still += dt) > 24 && d > 14 && !off) { this.still = -20; this.left = Math.max(this.left, 26); if (!this.always) g.ui.toast('Follow the arrows on the ground', 'info'); } }
+    const air = p.airborne && P.y - Math.max(g.ground.at(P.x, P.z), g.tide.level(P.x, P.z)) > 9 || p.state === 'zip' || p.mount?.kind === 'whale', want = A && !air && d > (A.near || 5) * .7 && (this.always && !off || this.left > 0) && ['play', 'talk'].includes(g.mode) && !g.race.on; this.a = damp(this.a, want ? 1 : 0, want ? 5 : 9, dt);
+    if (want) {
+      const mode = this.mode || (p.mount?.kind === 'boat' ? 'boat' : p.mount?.kind === 'crab' ? 'crab' : 'foot'); this.ask -= dt; if (this.path) { let o = 1e9; for (let i = 0; i < this.path.length; i++) { const q = this.path[i]; o = Math.min(o, Math.hypot(q[0] - P.x, q[2] - P.z)); } if (o > 9 && this.ask > .5) this.ask = .5; }
+      if (!this.job && this.ask <= 0) { const y = A.y != null ? Math.max(g.ground.at(A.x, A.z), Math.min(A.y - (A.up || 1.5), g.floorAt(A.x, A.z, A.y + .5))) : g.floorAt(A.x, A.z, 60); this.job = this.way.search({ x: P.x, y: p.mount ? p.mount.pos.y : P.y, z: P.z }, { x: A.x, y, z: A.z }, mode); this.jm = mode; this.ask = 5; }
+    } if (this.job) { const t0 = performance.now(); for (;;) { const r = this.job.next(); if (r.done) { this.path = stroll(r.value, 1.5); this.job = null; break; } if (performance.now() - t0 > 2) break; } }
+    let n = 0; if (this.path && this.a > .02) {
+      const L = this.path; let k = 0, b = 1e9; for (let i = 0; i < L.length; i++) { const q = Math.hypot(L[i][0] - P.x, L[i][2] - P.z) + Math.abs(L[i][1] - P.y) * .4; if (q < b) { b = q; k = i; } } this.run = (this.run + dt * 2.6) % 1; const boat = this.jm === 'boat', st = boat ? 2 : 1;
+      for (let j = 0; j < N; j++) { const f = k + 1.4 * st + (j + this.run) * st, i = Math.floor(f), u = f - i; if (i + 1 >= L.length) break; const a = L[i], c = L[i + 1], x = a[0] + (c[0] - a[0]) * u, z = a[2] + (c[2] - a[2]) * u, e = Math.min(smooth(0, 3, j + this.run), smooth(0, 5, N - 1 - j - this.run), smooth(0, 3, L.length - 2 - f)) * this.a; if (e < .02) continue; const near = Math.hypot(x - P.x, z - P.z), y = boat ? g.sea.surface(x, z) + .3 : near < 26 || j % 3 === this.fr % 3 || !this.ys?.[j] ? Math.max(g.floorAt(x, z, a[1] + 1.2, true), g.tide.level(x, z)) + .16 : this.ys[j]; (this.ys ||= [])[j] = y; const yaw = Math.atan2(c[0] - a[0], c[2] - a[2]), sl = Math.atan2(c[1] - a[1], Math.hypot(c[0] - a[0], c[2] - a[2]) || 1); _q.setFromEuler(_e.set(-sl, yaw, 0)); const q = (boat ? 2.1 : 1.05) * e * (1 + Math.max(0, Math.sin(j * .5 - g.time * 5)) * .22); this.m.setMatrixAt(n++, _m.compose(_p.set(x, y, z), _q, _s.set(q, q, q))); }
+    } this.fr = (this.fr || 0) + 1; this.m.count = n; this.m.visible = n > 0; this.m.instanceMatrix.needsUpdate = true;
+  }
+  // ---- the card that says what to press ----
+  teach(k) { const c = COACH[k]; if (!c || this.g.opt.guide === 0) return this.teach0(); if (this.coach?.k === k) return; this.coach = { k, c, a: 0, d: 0 }; this.g.ui.coach(c, k); }
+  teach0() { if (!this.coach) return; this.coach = null; this.g.ui.coach(null); }
+  event(k) { if (this.coach?.c.ev === k) this.good(); }
+  good() { const c = this.coach; if (!c || c.done) return; c.done = .9; this.did[c.k] = 1; this.g.ui.coachOk(); this.g.audio.coin(); }
+  card(dt) { const c = this.coach; if (!c) return; if (c.done) { c.done -= dt; if (c.done <= 0) { this.coach = null; this.g.ui.coach(null); } return; } if (this.g.mode === 'play' && c.c.ok?.(this.g, c, dt)) this.good(); }
+}

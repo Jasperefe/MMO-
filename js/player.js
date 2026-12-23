@@ -15,7 +15,7 @@ export class Player {
   floor(pad = 0) { const g = this.g, t = g.ground.at(this.pos.x, this.pos.z), s = g.solids.floor(this.pos.x, this.pos.z, this.pos.y + STEP, pad); this.on = s > t ? g.solids.hit : null; return Math.max(t, s); }
   hurt(n, x, z, k = 7) {
     if (this.inv > 0 || this.state === 'swept' || this.g.mode !== 'play') return false; const g = this.g; this.inv = 1.15; this.calm = 0; this.hp = Math.max(0, this.hp - n); const a = Math.atan2(this.pos.x - x, this.pos.z - z); if (this.mount) g.dismount(); if (this.fish) g.fishing.stop(); this.vel.set(Math.sin(a) * k, 5, Math.cos(a) * k); this.onGround = false; this.state = 'air'; this.av.play('hurt', .45); this.av.sq.v = 5; g.rig.bump(.7); g.post.hurt = .8; g.audio.hurt(); g.fx.burst(this.pos.x, this.pos.y + .8, this.pos.z, 9, { shape: 'star', color: '#ff9a8a', size: .2, speed: 4, life: .4, glow: 1 }); g.ui.hearts();
-    if (this.hp <= 0) g.faint(); return true;
+    g.levels.hit(n); if (this.hp <= 0) g.faint(); return true;
   }
   update(dt) {
     const g = this.g, I = g.input, P = this.pos, V = this.vel; this.t += dt; this.inv = Math.max(0, this.inv - dt); this.busy = Math.max(0, this.busy - dt); this.calm += dt; if (this.calm > 6 && this.hp < this.maxHp) { this.calm = 3; this.hp++; g.ui.hearts(); }
@@ -26,11 +26,13 @@ export class Player {
     if (g.tide.phase === 3 && st !== 'swept' && st !== 'zip' && g.tide.rise(P.x, P.z) > 2.4 && w > P.y + .55 && P.y < -1.2 && !(g.time - this.sweptAt < 9)) { this.sweep(); st = this.state; }
     if (st === 'swept') this.doSwept(dt, w); else if (st === 'zip') this.doZip(dt, jump); else if (st === 'dive') this.doDive(dt, mx, my, live, w); else if (st === 'swim') this.doSwim(dt, wx, wz, wl, jump, live, w); else this.doLand(dt, wx, wz, wl, jump, live, w, my);
     // walls
-    if (this.state !== 'zip') { const bx = P.x, bz = P.z, h = g.solids.push(P, R, P.y + (this.onGround ? STEP * .8 : .25), P.y + H); if (h) { const nx = P.x - bx, nz = P.z - bz, l = Math.hypot(nx, nz); if (l > 1e-4) { const d = (V.x * nx + V.z * nz) / l; if (d < 0) { V.x -= nx / l * d; V.z -= nz / l * d; } } } if (V.y > 0) { const rf = g.solids.roof(P.x, P.z, P.y + H * .6); if (P.y + H > rf) { P.y = rf - H; V.y = Math.min(V.y, 0); } } }
+    if (this.state !== 'zip') { const bx = P.x, bz = P.z, h = g.solids.push(P, R, P.y + (this.onGround ? STEP * .95 : .25), P.y + H); if (h) { const nx = P.x - bx, nz = P.z - bz, l = Math.hypot(nx, nz); if (l > 1e-4) { const d = (V.x * nx + V.z * nz) / l; if (d < 0) { V.x -= nx / l * d; V.z -= nz / l * d; } } } if (V.y > 0) { const rf = g.solids.roof(P.x, P.z, P.y + H * .6); if (P.y + H > rf) { P.y = rf - H; V.y = Math.min(V.y, 0); } } }
     const r = Math.hypot(P.x, P.z); if (r > 392) { P.x *= 392 / r; P.z *= 392 / r; }
     if (live) this.actions(dt);
     this.after(dt);
   }
+  // Something that moves (a villager, a crab, a boat) will not let you stand inside it
+  shove(x, z, r, y0, y1) { const P = this.pos; if (this.mount || this.frozen || this.state === 'zip' || P.y > y1 || P.y + H < y0) return; const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz), R2 = r + R; if (d >= R2) return; const k = (R2 - d) / (d || 1); P.x += (dx || .01) * k; P.z += dz * k; const V = this.vel, n = (V.x * dx + V.z * dz) / (d * d || 1); if (n < 0) { V.x -= dx * n; V.z -= dz * n; } }
   doLand(dt, wx, wz, wl, jump, live, w, my) {
     const g = this.g, P = this.pos, V = this.vel, up = g.save.up, wade = clamp((w - P.y) / .95); let f = this.floor(this.onGround ? .12 : .04);
     if (w - P.y > .98 && w - f > .9) { this.toSwim(); return; }

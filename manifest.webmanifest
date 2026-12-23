@@ -1,10 +1,11 @@
 {
   "name": "Moonpull",
   "short_name": "Moonpull",
-  "description": "A 3D open-world game that runs in your browser. A giant moon drags the sea away every few minutes: run across the seabed, then sail over it.",
+  "description": "A 3D adventure game that runs in your browser. A giant moon drags the sea away every few minutes: run across the seabed, then sail over it.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#12384f",
   "theme_color": "#12384f",
   "icons": [

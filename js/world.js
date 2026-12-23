@@ -176,3 +176,11 @@ export function regionName(x, z, h) {
   if (r > 330) return 'The Shelf Edge';
   return 'The Flats';
 }
+
+// The race course: sixteen gates round the reef
+export const GATES = [[-26, 106], [-76, 92], [-116, 50], [-126, 2], [-112, -40], [-76, -54], [-36, -92], [6, -122], [48, -104], [88, -95], [134, -74], [140, -30], [110, 4], [92, 50], [66, 100], [18, 109]];
+let lane = null; // how far a spot is from the racing line, up to 12 m
+export function laneD(x, z) {
+  if (!lane) { const n = GATES.length; lane = []; for (let i = 0; i < n; i++) { const [a, b, c, d] = [-1, 0, 1, 2].map(k => GATES[(i + k + n) % n]); for (let j = 0; j < 12; j++) { const t = j / 12, q = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); lane.push([q(0), q(1)]); } } }
+  let m = 12; for (const [a, b] of lane) if (Math.abs(a - x) < m && Math.abs(b - z) < m) m = Math.min(m, Math.hypot(a - x, b - z)); return m;
+}

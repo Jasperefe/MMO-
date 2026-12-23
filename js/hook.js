@@ -4,6 +4,7 @@ import { clamp, lerp, damp } from './core.js';
 import { Kit } from './kit.js';
 import { solidMat } from './flora.js';
 import { crescent } from './avatar.js';
+import { THIN } from './solids.js';
 
 export class Hook {
   constructor(g) {
@@ -37,7 +38,7 @@ export class Hook {
     if (this.has) { for (const a of this.anch) if (Math.abs(a.x - p.pos.x) < 40 && Math.abs(a.z - p.pos.z) < 40) test(a, p.airborne ? -1.2 : .4); for (const o of g.hookables()) test(o, o.bias || 0); }
     return best;
   }
-  clear(o, d) { const g = this.g, p = g.player.pos, n = Math.ceil(d / 2.2); for (let i = 1; i < n; i++) { const u = i / n, x = lerp(p.x, o.x, u), y = lerp(p.y + 1, o.y + .25, u), z = lerp(p.z, o.z, u); if (y < g.ground.at(x, z) - .35) return false; const s = g.solids.inside(x, y, z); if (s && s !== o.solid && s.tag !== 'tree' && s.tag !== 'rail' && s.tag !== o.h) return false; } return true; }
+  clear(o, d) { const g = this.g, p = g.player.pos, n = Math.ceil(d / 2.2); for (let i = 1; i < n; i++) { const u = i / n, x = lerp(p.x, o.x, u), y = lerp(p.y + 1, o.y + .25, u), z = lerp(p.z, o.z, u); if (y < g.ground.at(x, z) - .35) return false; const s = g.solids.inside(x, y, z); if (s && s !== o.solid && (!THIN.has(s.tag) || s.tag === 'dock') && s.tag !== o.h) return false; } return true; }
   throw() {
     const g = this.g, p = g.player, o = this.target; this.fly = { mode: 'out', u: 0, t: 0, o, to: new THREE.Vector3(), from: new THREE.Vector3() }; p.av.play('throw', .42); g.audio.throw();
     if (o) { const a = Math.atan2(o.x - p.pos.x, o.z - p.pos.z); if (!p.mount && p.state !== 'glide') p.yaw = a; o.aim?.(); }

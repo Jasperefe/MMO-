@@ -102,7 +102,7 @@ export function patch(mat, o = {}) {
           w=instanceMatrix*w;
         #endif
         w=modelMatrix*w;
-        ${o.aux ? `vGlow=aux.x; if(aux.y>0.){ float ph=dot(w.xz,vec2(.11,.09)); vec2 g=vec2(sin(uTime*1.25+ph)+.5*sin(uTime*2.9+ph*3.1),cos(uTime*1.05+ph*1.2)*.6); w.xz+=g*aux.y*.13; w.y-=dot(g,g)*aux.y*.012; }` : ''}
+        ${o.aux ? `vGlow=aux.x; if(aux.y>0.){ float ph=dot(w.xz,vec2(.11,.09)); vec2 g=vec2(sin(uTime*1.25+ph)+.5*sin(uTime*2.9+ph*3.1),cos(uTime*1.05+ph*1.2)*.6); w.xz+=g*aux.y*.13; w.y-=dot(g,g)*aux.y*.012; vec2 pf=w.xz-uPlayer.xz; float pd=length(pf), pk=smoothstep(1.15,.2,pd)*smoothstep(2.1,1.1,abs(w.y-uPlayer.y-.75))*min(aux.y*2.,1.); w.xz+=pf/max(pd,.05)*pk*.55; }` : ''}
         ${o.vert || ''}
         vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition=w;');
