@@ -1,32 +1,28 @@
-// Keeps the picture as sharp as this device can manage without losing frames.
-// A ladder of settings: climb a rung while frames are on time, step back when they are not, and try less often after each failed climb.
-const RUNGS = [['low', .55], ['low', .7], ['low', .85], ['low', 1], ['low', 1.25], ['low', 1.5], ['med', .8], ['med', 1], ['med', 1.25], ['med', 1.5], ['med', 1.8], ['high', .85], ['high', 1], ['high', 1.4], ['high', 1.75], ['high', 2.1]];
-const TOP = { low: 1, med: 1.25, high: 1.75 }, SPEED = 1000 / 60;
+// Keeps the best picture this device can hold, and never a blurry one.
+// It starts at the top. When frames stay late it steps down once or twice; if that does not make them faster, sharpness was not the problem and it goes straight back up.
+const SHARP = { low: 1.5, med: 1.8, high: 2.2 };
 
-export function ladder(q, d, coarse) {
-  const out = [], add = (n, v) => { const p = Math.min(v, d), l = out[out.length - 1]; if (!l || l[0] !== n || p > l[1] + .01) out.push([n, p]); };
-  if (q !== 'auto') { const top = Math.min(d, TOP[q]); for (const v of [.55, .7, .85, 1, 1.25, 1.5]) if (v < top - .05) add(q, v); add(q, top); return out; } // the player chose the detail, so only the sharpness moves
-  for (const [n, v] of RUNGS) { const p = Math.min(v, d); if (n === 'med' && p < Math.min(1.5, d) * .75 || n === 'high' && (coarse || p < Math.min(1.8, d) * .85)) continue; add(n, v); } return out;
+export function ladder(q, d) {
+  const F = d >= 2 ? 1.5 : 1 + (d - 1) * .4, out = [], add = (n, v) => { const l = out[out.length - 1]; if (!l || l[0] !== n || l[1] - v > .04) out.push([n, Math.round(v * 100) / 100]); };
+  if (q !== 'auto') { const T = Math.max(F, Math.min(d, SHARP[q])); add(q, T); add(q, (T + F) / 2); add(q, F); out.floor = out.length - 1; return out; } // the player chose the detail, so only the sharpness moves
+  const T = Math.max(F, Math.min(d, SHARP.high)); add('high', T); add('high', (T + F) / 2); add('high', F); add('med', F); add('low', F); out.floor = out.length - 1; add('low', F * .8); add('low', F * .67); return out; // the last two only when it would hardly move otherwise
 }
 
 export class Pace {
-  constructor({ q = 'auto', d = 1, coarse = false, cores = 4, last = null }) {
-    this.q = q; this.d = d; const L = this.L = ladder(q, d, coarse), find = (n, v) => { let b = -1; L.forEach((r, i) => { if (r[0] === n && r[1] <= v + .01) b = i; }); return b; }; let i = q !== 'auto' ? L.length - 1 : coarse ? find('low', 1.25) : cores >= 8 ? find('high', 1.75) : find('med', 1.25);
-    if (q === 'auto' && Array.isArray(last)) { const k = find(last[0], +last[1] || 0); if (k >= 0) i = k; } this.i = Math.max(0, i); this.f = []; this.sum = 0; this.skip = 30; this.cap = SPEED; this.wait = 2; this.good = 0; this.probe = -1; this.test = -1; this.calm = 0;
-  }
+  constructor({ q = 'auto', d = 1, start = 0 }) { this.q = q; this.d = d; const L = this.L = ladder(q, d); this.i = Math.max(0, Math.min(L.length - 1, start)); this.f = []; this.sum = 0; this.skip = 180; this.late = this.fine = 0; this.wait = 4; this.rest = 0; this.long = 30; this.down = this.up = null; this.v = 0; }
   get rung() { return this.L[this.i]; }
-  to(i) { i = Math.max(0, Math.min(this.L.length - 1, i)); this.good = this.calm = 0; this.skip = 20; if (i === this.i) return false; this.i = i; return true; }
+  to(i) { i = Math.max(0, Math.min(this.L.length - 1, i)); this.late = this.fine = 0; this.skip = 24; if (i === this.i) return false; this.i = i; return true; }
   // One frame took this many milliseconds. True when the setting has changed.
   tick(ms) {
-    if (this.skip > 0) { this.skip--; return false; } const f = this.f; f.push(ms); this.sum += ms; if (f.length < 75 && (this.sum < 3000 || f.length < 12)) return false;
-    f.sort((a, b) => a - b); const n = f.length, m = f[n >> 1], lo = f[Math.floor(n * .15)], hi = f[Math.floor(n * .85)]; f.length = 0; this.sum = 0; if (this.cap > 20 && m < 25) this.cap = SPEED;
-    const slow = m > this.cap * 1.26, good = m < this.cap * 1.08 && hi < this.cap * 1.5;
-    if (this.probe >= 0) { const from = this.probe; this.probe = -1; if (!good) { this.wait = Math.min(600, this.wait * 4); return this.to(from); } this.good = 0; this.calm++; return false; } // did the last climb work?
-    if (slow) {
-      // exactly thirty a second whatever we do: a phone saving power, or a browser holding the page back. Then sharpness is not the problem.
-      const flat = m > 31 && m < 36 && hi - lo < 4; if (flat && (this.test >= 0 || this.i === 0)) { const back = this.test; this.test = -1; this.cap = 1000 / 30; return back >= 0 && this.to(back); }
-      if (flat) { const at = this.i, c = this.to(at - 2); this.test = at; return c; } this.test = -1; this.wait = Math.max(this.wait, 8); return this.to(this.i - (m > this.cap * 2 ? 2 : 1));
+    if (this.skip > 0) { this.skip--; return false; } const f = this.f; f.push(ms); this.sum += ms; if (f.length < 70 && (this.sum < 2600 || f.length < 14)) return false;
+    f.sort((a, b) => a - b); const a = Math.floor(f.length * .1), b = Math.ceil(f.length * .85); let v = 0; for (let i = a; i < b; i++) v += f[i]; v = this.v = v / (b - a); f.length = 0; this.sum = 0; if (this.rest > 0) this.rest--;
+    if (this.down) { // was that step down worth it?
+      const D = this.down; if (v < 20 || v < D.was * .88) { this.down = null; this.wait = Math.min(300, Math.max(12, this.wait * 2)); return false; }
+      if (D.n < 2 && this.i < this.L.floor) { D.n++; return this.to(this.i + 1); }
+      this.down = null; this.rest = this.long; this.long = Math.min(600, this.long * 2); return this.to(D.from);
     }
-    this.test = -1; this.calm++; if (!good) { this.good = 0; return false; } if (++this.good < this.wait || this.i >= this.L.length - 1) return false; const from = this.i, c = this.to(from + 1); this.probe = from; return c;
+    if (this.up != null) { const from = this.up; this.up = null; if (v > 21) { this.wait = Math.min(300, this.wait * 4); return this.to(from); } return false; }
+    if (v > 24) { this.fine = 0; if (++this.late < 2 || this.rest > 0 || this.i >= (v > 45 ? this.L.length - 1 : this.L.floor)) return false; this.down = { from: this.i, was: v, n: 1 }; return this.to(this.i + (v > 40 && this.i + 2 <= this.L.floor ? 2 : 1)); }
+    this.late = 0; if (v > 18.5) { this.fine = 0; return false; } if (++this.fine < this.wait || !this.i) return false; this.up = this.i; return this.to(this.i - 1);
   }
 }

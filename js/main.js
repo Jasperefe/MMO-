@@ -40,6 +40,8 @@ const fresh = () => ({ v: 1, step: 0, bag: 0, bank: 0, total: 0, tides: 0, look:
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 const QUAL = { low: { trees: -1e9, plants: .45, grass: 9000, grassSpan: 34, far: .62, shadow: 1024, msaa: 0, rays: false, px: 1, lod: .6, water: .72, light: false, folk: { near: 1, npcCloth: 8, max: 9, others: 5 } }, med: { trees: 22, plants: .8, grass: 30000, grassSpan: 42, far: .9, shadow: 2048, msaa: 2, rays: true, px: 1.25, lod: .85, water: .9, light: true, folk: { near: 0, npcCloth: 12, max: 14, others: 9 } }, high: { trees: 60, plants: 1, grass: 56000, grassSpan: 48, far: 1.15, shadow: 2048, msaa: 4, rays: true, px: 1.75, lod: 1.15, water: 1, light: true, folk: { near: 0, npcCloth: 18, max: 17, others: 14 } } };
 
+// a phone screen needs fewer blades of grass for the same picture
+const HAND = { high: { trees: 34, plants: .8, grass: 20000, grassSpan: 40, far: 1, light: false, folk: { near: 0, npcCloth: 13, max: 13, others: 9 } }, med: { trees: 16, plants: .8, grass: 15000, grassSpan: 40, light: false }, low: { plants: .8, grass: 9000, grassSpan: 40 } };
 class Game {
   constructor(canvas) {
     this.canvas = canvas; this.mode = 'title'; this.time = 0; this.foes = []; this.heat = 0; this.jam = 0; this.opt = { sfx: .9, music: .7, sens: 1, q: 'auto', shake: 1, pull: 1, name: '', ...(store.get(OPT) || {}) }; const s = store.get(KEY) || window.claude?.hot?.data?.save; this.save = this.fill(s); this.had = !!s && s.step > 0; this.stop = 0; this.slow = 0; this.region = ''; this.saveT = 0; this.shoreD = 20; this.spawnT = 4; this.fallT = 0;
@@ -51,7 +53,7 @@ class Game {
   wipe() { this.dirty = false; store.del(KEY); store.set(KEY + '-wiped', Date.now()); this.cloud?.(null); this.save = fresh(); this.dirty = false; location.reload(); }
 
   async boot(bar) {
-    const tick = (v, t) => { bar(v, t); return new Promise(r => setTimeout(r, 0)); }; const coarse = matchMedia('(pointer: coarse)').matches; const cast = loadCast(); cast.catch(() => { }); this.coarse = coarse; this.pace = this.newPace(); const [qn, px] = this.pace.rung, q = this.q = { ...QUAL[qn] }; this.qn = qn; this.px = px; if (coarse && this.opt.q === 'auto') { const { plants, grass, grassSpan, light } = QUAL.low; Object.assign(q, { plants, grass, grassSpan, light }); } /* a phone may climb to finer light and people later, but is never sent more plants than it can keep */
+    const tick = (v, t) => { bar(v, t); return new Promise(r => setTimeout(r, 0)); }; const coarse = matchMedia('(pointer: coarse)').matches; const cast = loadCast(); cast.catch(() => { }); this.coarse = coarse; delete this.opt.rung; this.pace = this.newPace(); const [qn, px] = this.pace.rung, q = this.q = this.qual(qn); this.qn = qn; this.px = px;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__test }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .12, 2400); await tick(.04, 'Raising the islands');
     const G = this.ground = new Ground(); let p = 0; while (p < 1) { p = G.build(48); await tick(.04 + p * .40, 'Raising the islands'); } makeTextures(G, Math.min(8, r.capabilities.getMaxAnisotropy())); await tick(.48, 'Hanging the moon');
@@ -62,17 +64,23 @@ class Game {
     await tick(.82, 'Dressing the villagers'); await cast; Object.assign(QF, q.folk); this.player = new Player(this); await tick(.84, 'Dressing the villagers'); if (!q.light) this.scene.remove(this.player.light); this.glass = new Glass(this.scene, this); this.net = new Net(this); this.ui = new UI(this); document.getElementById('bagI').append(icon('glass', 22)); document.getElementById('jarI').append(icon('jar', 22)); await tick(.88, 'Waking the crabs');
     this.critters = new Critters(this); this.boat = new Boat(this); this.crab = new Mount(this); this.hook = new Hook(this); this.boss = new Boss(this); this.digs = new Digs(this); this.chests = new Chests(this); this.fishing = new Fishing(this); this.race = new Race(this); this.activities = this.places = new Places(this); this.haul = new Haul(this); this.help = new Help(this); this.pearl = new Pearl(this); this.net.parts.push(this.race, this.haul, this.help, this.pearl); this.folk = new Folk(this); this.makeLamp(); await this.folk.dress(v => tick(.88 + v * .09, 'Dressing the villagers')); await tick(.97, 'Filling the sea');
     this.applyUp(); this.player.hp = this.player.maxHp; this.ui.hearts(); this.ui.bag(); this.ui.bank(); this.ui.refresh(); U.uAurora.value = this.save.flags.lamp ? 1 : 0; addEventListener('resize', () => this.resize()); this.resize(); this.keysOn(); this.toTitle();
-    r.compile(this.scene, this.cam); await tick(1, 'Ready');
+    r.compile(this.scene, this.cam); await tick(.99, 'Filling the sea'); if (!window.__test) await this.measure(); await tick(1, 'Ready');
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.flush(); this.audio.c?.suspend?.(); } else this.audio.c?.resume?.(); }); addEventListener('pagehide', () => { this.dirty = true; this.flush(); });
   }
-  newPace() { return new Pace({ q: this.opt.q, d: devicePixelRatio || 1, coarse: this.coarse, cores: navigator.hardwareConcurrency || 4, last: this.opt.rung }); }
-  setQuality() { this.pace = this.newPace(); this.useRung(); }
+  newPace() { return new Pace({ q: this.opt.q, d: devicePixelRatio || 1, start: this.first || 0 }); }
+  qual(n) { return { ...QUAL[n], ...(this.coarse ? HAND[n] : {}) }; }
+  setQuality() { this.first = 0; this.pace = this.newPace(); this.useRung(); }
   useRung() {
-    const [n, px] = this.pace.rung; this.px = px; if (n === this.qn) return this.resize(); const q = QUAL[n], old = this.q; this.qn = n; this.q = Object.assign(this.flora.q, q, { plants: old.plants }); if (this.air.sun.shadow.mapSize.x !== q.shadow) { this.air.sun.shadow.mapSize.set(q.shadow, q.shadow); this.air.sun.shadow.map?.dispose(); this.air.sun.shadow.map = null; } if (this.grass) this.grass.geometry.instanceCount = Math.min(q.grass, this.grass.geometry.attributes.seed.count); this.post.opt = { msaa: q.msaa, rays: q.rays }; Object.assign(QF, q.folk); this.resize();
+    const [n, px] = this.pace.rung; this.px = px; if (n === this.qn) return this.resize(); const q = this.qual(n), old = this.q; this.qn = n; this.q = Object.assign(this.flora.q, q, { plants: old.plants }); if (this.air.sun.shadow.mapSize.x !== q.shadow) { this.air.sun.shadow.mapSize.set(q.shadow, q.shadow); this.air.sun.shadow.map?.dispose(); this.air.sun.shadow.map = null; } if (this.grass) this.grass.geometry.instanceCount = Math.min(q.grass, this.grass.geometry.attributes.seed.count); this.post.opt = { msaa: q.msaa, rays: q.rays }; Object.assign(QF, q.folk); this.resize();
   }
   resize() { const d = devicePixelRatio || 1; if (Math.abs(d - this.pace.d) > .01) { this.pace = this.newPace(); return this.useRung(); } const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = this.px; this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.post.size(Math.round(w * px), Math.round(h * px)); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-  // As sharp as this device can manage; what works is remembered for next time
-  adapt(ms) { if (document.hidden) return; const P = this.pace; if (P.tick(ms)) this.useRung(); else if (P.calm === 12 && this.opt.q === 'auto') { P.calm++; this.opt.rung = P.rung; this.saveOpt(); } }
+  adapt(ms) { if (!document.hidden && this.pace.tick(ms)) this.useRung(); }
+  // Draw the opening view a few times against the clock, so the game starts on the best picture this device can hold
+  async measure() {
+    const P = this.pace, gl = this.renderer.getContext(), one = new Uint8Array(4), time = n => { const t = performance.now(); for (let i = 0; i < n; i++) this.draw(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); return (performance.now() - t) / n; }; this.bench = [];
+    for (;;) { const a = time(1), b = a > 160 ? a : Math.min(time(3), time(3)); this.bench.push([...P.rung, Math.round(b * 10) / 10]); await new Promise(r => setTimeout(r, 0)); if (b < (P.i ? 21 : 17) || P.i >= P.L.floor) break; P.i = b > 90 ? P.L.floor : P.i + 1; this.useRung(); }
+    const T = this.bench.map(b => b[2]), k = T.findIndex(t => t <= T[T.length - 1] * 1.18); if (k < T.length - 1) { P.i = P.L.findIndex(r => r[0] === this.bench[k][0] && r[1] === this.bench[k][1]); this.useRung(); } this.first = P.i; // when a plainer picture is hardly faster, keep the better one
+  }
 
   // ---- title ----
   toTitle() { this.mode = 'title'; this.tide.held = false; this.tide.set(0, 118); this.player.place(5, 137, Math.PI); this.player.av.show(false); this.titleT = 0; document.getElementById('hud').hidden = true; }
@@ -245,6 +253,7 @@ try { window.claude?.hot?.snapshot?.(() => { if (started) { g.dirty = true; g.fl
 try {
   await g.boot(bar); $('load').hidden = true; $('start').hidden = false; $('play').textContent = g.had ? 'Continue' : 'Play'; $('fresh').hidden = !g.had;
   $('play').onclick = () => { if (started) return; started = true; g.begin(false); }; $('with').onclick = () => { if (started) return; g.audio.start(); g.ui.askName(() => { if (started) return; started = true; g.begin(false, true); }); }; g.net.light(); $('fresh').onclick = () => { const b = $('fresh'); if (b.dataset.sure) { g.begin(true); } else { b.dataset.sure = 1; b.textContent = 'Erase and start over?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'New game'; }, 10000); } }; $('opts').onclick = () => { g.audio.start(); g.ui.menu(); };
+  if (location.hash === '#stats') (await import('./stats.js')).stats(g);
   if (!window.__test) { const loop = t => { requestAnimationFrame(loop); g.frame(t); }; requestAnimationFrame(loop); }
   window.__ready = true;
 } catch (e) { console.error(e); oops(/webgl/i.test(e.message || '') ? 'This browser or device could not start 3D graphics. Try another browser, or turn on hardware acceleration.' : 'Something went wrong while loading. Reload the page to try again.'); window.__err = e.stack || String(e); }

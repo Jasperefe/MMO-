@@ -75,7 +75,7 @@ export class Avatar {
     P.ov.fill(0); P.fk(); this.limbs(dt, st, s, x, y, z, yaw, hip); this.springs(dt, dist); P.matrices(); this.mesh.visible = this.shown;
     this.cloths(dt, dist, x, y, z, yaw, st, s); this.faces(dt, dist, st); this.carry(dt);
   }
-  detail(d) { const q = QF.near, l = this.o.hook ? (d < 2.4 ? 0 : q) : d < 7 - q * 3 ? 0 : d < 18 - q * 6 ? 1 : d < 42 - q * 12 ? 2 : 3; if (l !== this.lod) { this.lod = l; this.mesh.geometry = this.geos.at(l); } }
+  detail(d) { const q = QF.near, l = this.o.hook ? (d < 3.1 ? 0 : 1) : d < 7 - q * 3 ? 0 : d < 18 - q * 6 ? 1 : d < 42 - q * 12 ? 2 : 3; if (l !== this.lod) { this.lod = l; this.mesh.geometry = this.geos.at(l); } }
   states(st, sp, s, dt, hip) {
     const v = sp / hip, w = (n, a, r, o) => this.want(n, a, r, o), hold = this.o.hook || this.o.staff, turn = s.turn || 0;
     if (st === 'run' || st === 'idle') {
