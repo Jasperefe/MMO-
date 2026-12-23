@@ -1,5 +1,6 @@
 // Starts the game, owns the save, and runs one frame after another.
 import * as THREE from 'three';
+import { Pace } from './pace.js';
 import { Ground, N, PLACES, ISLES, regionName, isleAt } from './world.js';
 import { Tide, HI, LO } from './tide.js';
 import { U, Air, makeTextures } from './gfx.js';
@@ -41,7 +42,7 @@ const QUAL = { low: { trees: -1e9, plants: .45, grass: 9000, grassSpan: 34, far:
 
 class Game {
   constructor(canvas) {
-    this.canvas = canvas; this.mode = 'title'; this.time = 0; this.foes = []; this.heat = 0; this.jam = 0; this.opt = { sfx: .9, music: .7, sens: 1, q: 'auto', shake: 1, pull: 1, name: '', ...(store.get(OPT) || {}) }; const s = store.get(KEY) || window.claude?.hot?.data?.save; this.save = this.fill(s); this.had = !!s && s.step > 0; this.stop = 0; this.slow = 0; this.ft = []; this.scale = 1; this.region = ''; this.saveT = 0; this.shoreD = 20; this.spawnT = 4; this.fallT = 0;
+    this.canvas = canvas; this.mode = 'title'; this.time = 0; this.foes = []; this.heat = 0; this.jam = 0; this.opt = { sfx: .9, music: .7, sens: 1, q: 'auto', shake: 1, pull: 1, name: '', ...(store.get(OPT) || {}) }; const s = store.get(KEY) || window.claude?.hot?.data?.save; this.save = this.fill(s); this.had = !!s && s.step > 0; this.stop = 0; this.slow = 0; this.region = ''; this.saveT = 0; this.shoreD = 20; this.spawnT = 4; this.fallT = 0;
   }
   fill(s) { const f = fresh(); if (!s || s.v !== 1) return f; const o = { ...f, ...s }; for (const k of ['look', 'up', 'flags', 'fish', 'lenses', 'best', 'ghost', 'chests', 'stats', 'tips']) o[k] = { ...f[k], ...(s[k] || {}) }; return o; }
   saveOpt() { store.set(OPT, this.opt); }
@@ -50,7 +51,7 @@ class Game {
   wipe() { this.dirty = false; store.del(KEY); store.set(KEY + '-wiped', Date.now()); this.cloud?.(null); this.save = fresh(); this.dirty = false; location.reload(); }
 
   async boot(bar) {
-    const tick = (v, t) => { bar(v, t); return new Promise(r => setTimeout(r, 0)); }; const coarse = matchMedia('(pointer: coarse)').matches; const cast = loadCast(); cast.catch(() => { }); this.auto = coarse ? 'low' : (navigator.hardwareConcurrency || 4) >= 8 ? 'high' : 'med'; const qn = this.opt.q === 'auto' ? this.auto : this.opt.q, q = this.q = { ...QUAL[qn] }; this.qn = qn;
+    const tick = (v, t) => { bar(v, t); return new Promise(r => setTimeout(r, 0)); }; const coarse = matchMedia('(pointer: coarse)').matches; const cast = loadCast(); cast.catch(() => { }); this.coarse = coarse; this.pace = this.newPace(); const [qn, px] = this.pace.rung, q = this.q = { ...QUAL[qn] }; this.qn = qn; this.px = px; if (coarse && this.opt.q === 'auto') { const { plants, grass, grassSpan, light } = QUAL.low; Object.assign(q, { plants, grass, grassSpan, light }); } /* a phone may climb to finer light and people later, but is never sent more plants than it can keep */
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__test }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .12, 2400); await tick(.04, 'Raising the islands');
     const G = this.ground = new Ground(); let p = 0; while (p < 1) { p = G.build(48); await tick(.04 + p * .40, 'Raising the islands'); } makeTextures(G, Math.min(8, r.capabilities.getMaxAnisotropy())); await tick(.48, 'Hanging the moon');
@@ -64,10 +65,14 @@ class Game {
     r.compile(this.scene, this.cam); await tick(1, 'Ready');
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.flush(); this.audio.c?.suspend?.(); } else this.audio.c?.resume?.(); }); addEventListener('pagehide', () => { this.dirty = true; this.flush(); });
   }
-  setQuality() { const n = this.opt.q === 'auto' ? this.auto : this.opt.q, q = QUAL[n]; this.qn = n; const old = this.q; this.q = Object.assign(this.flora.q, q, { plants: old.plants }); if (this.air.sun.shadow.mapSize.x !== q.shadow) { this.air.sun.shadow.mapSize.set(q.shadow, q.shadow); this.air.sun.shadow.map?.dispose(); this.air.sun.shadow.map = null; } if (this.grass) this.grass.geometry.instanceCount = Math.min(q.grass, this.grass.geometry.attributes.seed.count); this.post.opt = { msaa: q.msaa, rays: q.rays }; Object.assign(QF, q.folk); this.scale = 1; this.resize(); }
-  resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = Math.min(devicePixelRatio || 1, this.q.px) * this.scale; this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.post.size(Math.round(w * px), Math.round(h * px)); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-  // Drop resolution, then detail, when frames take too long
-  adapt(ms) { const f = this.ft; f.push(ms); this.fs = (this.fs || 0) + ms; if (f.length < 75 && (this.fs < 3000 || f.length < 12)) return; this.fs = 0; f.sort((a, b) => a - b); const m = f[f.length >> 1]; f.length = 0; if (document.hidden) return; const auto = this.opt.q === 'auto' && this.auto !== 'low'; if (m > 21 && auto && this.scale < .80) { this.auto = this.auto === 'high' ? 'med' : 'low'; this.setQuality(); } else if (m > 21 && this.scale > .56) { this.scale = Math.max(.55, this.scale * (m > 34 ? .76 : .88)); this.resize(); } else if (m < 11.5 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.07); this.resize(); } }
+  newPace() { return new Pace({ q: this.opt.q, d: devicePixelRatio || 1, coarse: this.coarse, cores: navigator.hardwareConcurrency || 4, last: this.opt.rung }); }
+  setQuality() { this.pace = this.newPace(); this.useRung(); }
+  useRung() {
+    const [n, px] = this.pace.rung; this.px = px; if (n === this.qn) return this.resize(); const q = QUAL[n], old = this.q; this.qn = n; this.q = Object.assign(this.flora.q, q, { plants: old.plants }); if (this.air.sun.shadow.mapSize.x !== q.shadow) { this.air.sun.shadow.mapSize.set(q.shadow, q.shadow); this.air.sun.shadow.map?.dispose(); this.air.sun.shadow.map = null; } if (this.grass) this.grass.geometry.instanceCount = Math.min(q.grass, this.grass.geometry.attributes.seed.count); this.post.opt = { msaa: q.msaa, rays: q.rays }; Object.assign(QF, q.folk); this.resize();
+  }
+  resize() { const d = devicePixelRatio || 1; if (Math.abs(d - this.pace.d) > .01) { this.pace = this.newPace(); return this.useRung(); } const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = this.px; this.renderer.setPixelRatio(px); this.renderer.setSize(w, h, false); this.post.size(Math.round(w * px), Math.round(h * px)); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  // As sharp as this device can manage; what works is remembered for next time
+  adapt(ms) { if (document.hidden) return; const P = this.pace; if (P.tick(ms)) this.useRung(); else if (P.calm === 12 && this.opt.q === 'auto') { P.calm++; this.opt.rung = P.rung; this.saveOpt(); } }
 
   // ---- title ----
   toTitle() { this.mode = 'title'; this.tide.held = false; this.tide.set(0, 118); this.player.place(5, 137, Math.PI); this.player.av.show(false); this.titleT = 0; document.getElementById('hud').hidden = true; }
