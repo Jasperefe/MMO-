@@ -213,7 +213,7 @@ export class Levels {
   // ---- starting, ending ----
   play(n) {
     const g = this.g; n = Math.max(1, Math.min(n, Math.max(this.top, 1))); this.stop(); const D = this.def(n), R = this.run = { n, D, i: -1, c: 0, need: 1, t: 0, hurt: 0, stat: {}, state: 'wait', ease: Math.min(3, Math.floor((this.tries[n] || 0) / 2)) }; this.hard = rough(n, R.ease); g.ui.fade(1); g.mode = 'play'; g.player.frozen = true;
-    setTimeout(() => { if (this.run !== R) return; const F = g.save.flags; if (n > 1) F.hook = true; if (n > 5) F.build = true; if (n > 6) F.whistle = F.crab = true; this.reset(); this.place(D); D.setup?.(g, R, this); R.state = 'go'; g.ui.fade(0); g.ui.title(D.name, D.text, .25, 2.6); g.ui.refresh(); this.next(); if (D.race) g.race.start(); g.persist(); }, 400);
+    setTimeout(() => { if (this.run !== R) return; const F = g.save.flags; if (n > 1) F.hook = true; if (n > 5) F.build = true; if (n > 6) F.whistle = F.crab = true; this.reset(); this.place(D); D.setup?.(g, R, this); R.state = 'go'; g.ui.fade(0); g.ui.title(D.name, D.text, .25, 2.6); g.ui.refresh(); this.next(); if (D.race) g.race.start(); g.persist(); if (n > 10 && !D.race && !F.askTip && g.opt.guide !== 0) { F.askTip = true; setTimeout(() => { if (this.run === R) g.ui.toast(g.input.touch ? 'Lost? Tap the mission box at the top and arrows show the way.' : 'Lost? Press H and arrows show the way.', 'info'); }, 3400); } }, 400);
   }
   place(D) {
     const g = this.g, p = g.player, T = g.tide, [x, z, yaw, y] = D.at, [ph, left] = D.tide, R = this.run; T.held = false; T.speed = 1; T.k++; T.set(ph, left ? Math.max(0, LEN[ph] - left * (D.dash || D.low && left < 60 ? this.hard.time : 1)) : 12); T.held = !left; g.haul.hide(); g.haul.k = T.k; if (ph === 2) { g.digs.seed(); g.crabHome(); } else g.digs.clear();
@@ -251,7 +251,7 @@ export class Levels {
     const g = this.g, R = this.run, p = g.player; this.tok.update(dt); if (!R) { this.guide.to(null); this.guide.update(dt); return; } const D = R.D, G = this.goal(), T = g.tide, live = g.mode === 'play' && !p.frozen;
     if (R.state === 'go' && G) {
       if (live) { R.t += dt; R.gt += dt; } D.tick?.(g, R, dt, this); if (R.wild) this.wild(R, dt); if (G.count) { const c = G.count(g, R); if (c !== R.c) { R.c = c; this.show(); } } else if (R.set && R.set.got !== R.c) { R.c = R.set.got; this.show(); } if (G.done?.(g, R)) R.c = R.need;
-      const o = this.aim(); this.guide.to(o, R.n <= 6 && G.trail !== false && !!o); if (G.trail === false && o) this.guide.always = false; this.lesson(G, o);
+      const o = this.aim(); this.guide.to(o, R.n <= 10 && G.trail !== false && !!o); if (G.trail === false && o) this.guide.always = false; this.lesson(G, o);
       if (R.c >= R.need && g.mode !== 'talk' && !(g.held && !G.got)) return this.next(); if (live || g.mode === 'cine') this.lose(D, T, p);
     } else { this.guide.to(null); if (R.state === 'won' || R.state === 'lost') { R.w -= dt; if (R.w <= 0 && !R.shown && (g.mode === 'play' && !g.held && (!p.frozen || R.state === 'lost') || g.mode === 'cine' && R.state === 'lost')) { R.shown = 1; R.state === 'won' ? this.card(R) : this.sorry(R); } } }
     this.guide.update(dt);

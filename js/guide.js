@@ -1,9 +1,10 @@
 // Shows new players what to do and where to go: a trail of light on the ground, and a card with the button to press.
 import * as THREE from 'three';
 import { Way, stroll } from './way.js';
+import { U } from './gfx.js';
 import { clamp, damp, smooth } from './core.js';
 
-const N = 34, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const N = 17, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 // What to press, on a keyboard and on a touch screen; and how the game knows you have done it
 export const COACH = {
   look: { t: 'Look around', k: ['Mouse'], h: 'Slide your right thumb to look around', show: 'right', ok: (g, c) => (c.a = (c.a || 0) + Math.abs(g.input.lx) + Math.abs(g.input.ly)) > (g.input.touch ? .9 : 1.4) },
@@ -27,8 +28,9 @@ export const COACH = {
 
 export class Guide {
   constructor(g) {
-    this.g = g; this.way = new Way(g); this.path = null; this.on = false; this.a = 0; this.ask = 0; this.left = 0; this.run = 0; this.job = null; const s = new THREE.Shape([[-.34, -.30], [0, .06], [.34, -.30], [.34, -.02], [0, .36], [-.34, -.02]].map(p => new THREE.Vector2(...p))), geo = new THREE.ShapeGeometry(s); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI);
-    this.m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff8a5c').multiplyScalar(1.5), side: THREE.DoubleSide, transparent: true, opacity: .95, depthWrite: false }), N); this.m.frustumCulled = false; this.m.count = 0; this.m.renderOrder = 4; g.scene.add(this.m); this.coach = null; this.did = {};
+    this.g = g; this.way = new Way(g); this.path = null; this.on = false; this.a = 0; this.ask = 0; this.left = 0; this.run = 0; this.job = null; const geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI);
+    // Chevrons over the ground, tilted up so they read from behind, and pulled a little towards the eye so bumps in the sand do not swallow them
+    this.m = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uDusk: U.uDusk }, vertexShader: 'varying vec2 q; void main(){ q=uv*2.-1.; vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.),c=projectionMatrix*p,k=projectionMatrix*vec4(p.xyz*(1.-.55/max(length(p.xyz),1.2)),1.); c.z=k.z/k.w*c.w; gl_Position=c; }', fragmentShader: 'varying vec2 q; uniform float uDusk; float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); } void main(){ vec2 p=vec2(abs(q.x),q.y); float d=seg(p,vec2(0.,.42),vec2(.66,-.24)),w=max(fwidth(d),.004),i=1.-smoothstep(.17-w,.17+w,d),o=1.-smoothstep(.285-w,.285+w,d); if(o<.01) discard; gl_FragColor=vec4(mix(vec3(1.05,.95,.74),vec3(1.05,.115,.045),i)*mix(1.,.42,uDusk),o); }' }), N); this.m.frustumCulled = false; this.m.count = 0; this.m.renderOrder = 4; g.scene.add(this.m); this.coach = null; this.did = {};
   }
   // Point at a place. `always` keeps the trail on; otherwise it shows when asked for, or when somebody looks lost.
   to(at, always, mode) { const k = at ? `${at.x.toFixed(0)},${at.z.toFixed(0)},${(at.y || 0).toFixed(0)}` : ''; if (k !== this.key) { const far = !this.at || !at || Math.hypot(at.x - this.at.x, at.z - this.at.z) > 7; this.key = k; if (far) { this.path = null; this.job = null; this.best = 1e9; this.still = 0; } this.at = at; this.ask = 0; } this.always = always; this.mode = mode; }
@@ -42,8 +44,8 @@ export class Guide {
       if (!this.job && this.ask <= 0) { const y = A.y != null ? Math.max(g.ground.at(A.x, A.z), Math.min(A.y - (A.up || 1.5), g.floorAt(A.x, A.z, A.y + .5))) : g.floorAt(A.x, A.z, 60); this.job = this.way.search({ x: P.x, y: p.mount ? p.mount.pos.y : P.y, z: P.z }, { x: A.x, y, z: A.z }, mode); this.jm = mode; this.ask = 5; }
     } if (this.job) { const t0 = performance.now(); for (;;) { const r = this.job.next(); if (r.done) { this.path = stroll(r.value, 1.5); this.job = null; break; } if (performance.now() - t0 > 2) break; } }
     let n = 0; if (this.path && this.a > .02) {
-      const L = this.path; let k = 0, b = 1e9; for (let i = 0; i < L.length; i++) { const q = Math.hypot(L[i][0] - P.x, L[i][2] - P.z) + Math.abs(L[i][1] - P.y) * .4; if (q < b) { b = q; k = i; } } this.run = (this.run + dt * 2.6) % 1; const boat = this.jm === 'boat', st = boat ? 2 : 1;
-      for (let j = 0; j < N; j++) { const f = k + 1.4 * st + (j + this.run) * st, i = Math.floor(f), u = f - i; if (i + 1 >= L.length) break; const a = L[i], c = L[i + 1], x = a[0] + (c[0] - a[0]) * u, z = a[2] + (c[2] - a[2]) * u, e = Math.min(smooth(0, 3, j + this.run), smooth(0, 5, N - 1 - j - this.run), smooth(0, 3, L.length - 2 - f)) * this.a; if (e < .02) continue; const near = Math.hypot(x - P.x, z - P.z), y = boat ? g.sea.surface(x, z) + .3 : near < 26 || j % 3 === this.fr % 3 || !this.ys?.[j] ? Math.max(g.floorAt(x, z, a[1] + 1.2, true), g.tide.level(x, z)) + .16 : this.ys[j]; (this.ys ||= [])[j] = y; const yaw = Math.atan2(c[0] - a[0], c[2] - a[2]), sl = Math.atan2(c[1] - a[1], Math.hypot(c[0] - a[0], c[2] - a[2]) || 1); _q.setFromEuler(_e.set(-sl, yaw, 0)); const q = (boat ? 2.1 : 1.05) * e * (1 + Math.max(0, Math.sin(j * .5 - g.time * 5)) * .22); this.m.setMatrixAt(n++, _m.compose(_p.set(x, y, z), _q, _s.set(q, q, q))); }
+      const L = this.path; let k = 0, b = 1e9; for (let i = 0; i < L.length; i++) { const q = Math.hypot(L[i][0] - P.x, L[i][2] - P.z) + Math.abs(L[i][1] - P.y) * .4; if (q < b) { b = q; k = i; } } const boat = this.jm === 'boat', big = boat ? 2.5 : this.jm === 'crab' ? 1.7 : 1, st = boat ? 3.6 : this.jm === 'crab' ? 2.5 : 1.7; this.run = (this.run + dt * 1.5) % 1;
+      for (let j = 0; j < N; j++) { const f = k + (boat ? 1.5 : .5) + (j + this.run) * st, i = Math.floor(f), u = f - i; if (i + 1 >= L.length) break; const a = L[i], c = L[i + 1], x = a[0] + (c[0] - a[0]) * u, z = a[2] + (c[2] - a[2]) * u, e = Math.min(smooth(0, 1, j + this.run), smooth(0, 4, N - 1 - j - this.run), smooth(-.2, .8, L.length - 2 - f)) * this.a; if (e < .02) continue; const near = Math.hypot(x - P.x, z - P.z), y = boat ? g.sea.surface(x, z) + .7 : near < 26 || j % 3 === this.fr % 3 || !this.ys?.[j] ? Math.max(g.floorAt(x, z, a[1] + 1.2, true), g.tide.level(x, z)) + .40 : this.ys[j]; (this.ys ||= [])[j] = y; const yaw = Math.atan2(c[0] - a[0], c[2] - a[2]), sl = Math.atan2(c[1] - a[1], Math.hypot(c[0] - a[0], c[2] - a[2]) || 1); _q.setFromEuler(_e.set(-sl - (boat ? .3 : .52), yaw, 0)); const q = big * e * (1 + Math.max(0, Math.sin(j * .8 - g.time * 5)) * .16); this.m.setMatrixAt(n++, _m.compose(_p.set(x, y, z), _q, _s.set(q, q, q))); }
     } this.fr = (this.fr || 0) + 1; this.m.count = n; this.m.visible = n > 0; this.m.instanceMatrix.needsUpdate = true;
   }
   // ---- the card that says what to press ----
