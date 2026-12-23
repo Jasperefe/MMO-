@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moonpull</title>
+<meta name="description" content="A 3D open-world game that runs in your browser. A giant moon drags the sea away every few minutes: run across the seabed, then sail over it.">
+<meta name="theme-color" content="#12384f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Moonpull">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Moonpull">
+<meta property="og:description" content="A 3D open-world game that runs in your browser. A giant moon drags the sea away every few minutes: run across the seabed, then sail over it.">
+<meta property="og:url" content="https://jasperefe.github.io/MMO-/">
+<meta property="og:image" content="https://jasperefe.github.io/MMO-/pictures/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Moonpull game view"></canvas>
+
+<div id="hud" hidden>
+  <div id="tags"></div>
+  <div id="edge"></div>
+  <div id="tide"><div><b id="tideT">Sea in</b><span id="tideS"></span></div></div>
+  <div id="vit">
+    <div id="hearts"></div>
+    <div id="bagW"><span class="ic" id="bagI"></span><div class="bar"><i id="bagB"></i></div><b id="bagN">0 / 60</b></div>
+    <div id="jarW"><span class="ic" id="jarI"></span><b id="jarN">0</b></div>
+  </div>
+  <div id="right"><div id="sys"></div><div id="goal" hidden><b id="goalT"></b><span id="goalS"></span></div></div>
+  <div id="bossbar" hidden><b>Old Anchorback</b><div><i></i></div></div>
+  <div id="raceui" hidden><strong class="pl">1st</strong><span class="tm">0.0</span><span class="gt">Gate 1</span></div>
+  <div id="score" hidden><b>Coral</b><strong>0</strong><strong>0</strong><b>Teal</b></div>
+  <div id="ret" hidden><i></i><b></b><kbd>F</kbd></div>
+  <div id="mark" hidden><i></i><b></b></div>
+  <div id="breath" hidden><i></i></div>
+  <div id="fishui" hidden><b></b><div class="pr"><i></i></div><div class="tn"><i></i></div></div>
+  <div id="haul" hidden><div class="bt"><i></i></div><div><b></b><div class="pr"><i></i></div></div></div>
+  <div id="prompt" hidden></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <div id="region"></div>
+  <div id="big"></div>
+  <div id="count"></div>
+  <div id="buildui" hidden></div>
+  <div id="log" role="log" aria-live="polite"></div>
+  <div id="say" hidden></div>
+  <form id="chat" hidden autocomplete="off"><input maxlength="80" aria-label="Say something to everyone" placeholder="Say something" enterkeyhint="send"><button>Say it</button></form>
+  <div id="touch"></div>
+</div>
+<div id="card" hidden></div>
+<div id="dialog" hidden></div>
+<div id="fade"></div>
+
+<main id="title">
+  <h1 aria-label="Moonpull"><span>M</span><svg class="o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#fff2cf"/><circle cx="35" cy="36" r="11" fill="#e6d6ac"/><circle cx="64" cy="58" r="15" fill="#e6d6ac"/><circle cx="36" cy="70" r="6.500" fill="#e6d6ac"/><circle cx="67" cy="27" r="6" fill="#e6d6ac"/></svg><svg class="o" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="oc"><circle cx="50" cy="50" r="48"/></clipPath></defs><circle cx="50" cy="50" r="48" fill="#fff2cf"/><g clip-path="url(#oc)"><circle cx="62" cy="30" r="10" fill="#e6d6ac"/><circle cx="33" cy="40" r="6" fill="#e6d6ac"/><path d="M-2 60q13-11 26 0t26 0 26 0 26 0V102H-2z" fill="#1f9a93"/><path d="M-2 76q13-11 26 0t26 0 26 0 26 0V102H-2z" fill="#14736f"/></g></svg><span>npull</span></h1>
+  <p id="tag">The moon pulls the sea. You pull everything else.</p>
+  <div id="load"><div><i></i></div><span>Raising the islands</span></div>
+  <div id="start" hidden><button id="play">Play</button><button id="with" class="quiet" hidden>Play together</button><button id="fresh" class="quiet" hidden>New game</button><button id="opts" class="quiet">Options</button></div>
+</main>
+<div id="panel" hidden></div>
+<noscript>Moonpull needs JavaScript to run.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

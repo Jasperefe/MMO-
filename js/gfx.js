@@ -1,0 +1,220 @@
+// Shared look: the colours of day and dusk, one lighting model for everything, generated textures.
+import * as THREE from 'three';
+import { clamp, lerp, smooth, rng, TAU } from './core.js';
+import { TIDE_GLSL, WAVES_GLSL } from './tide.js';
+import { SIZE } from './world.js';
+
+const C = h => new THREE.Color(h);
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// Three moments: bright day (sea in), golden hour (sea leaving or returning), moonlit dusk (sea out)
+const KEYS = [
+  { zen: '#1f7fd1', mid: '#6cc0ee', hor: '#d8f1f2', gnd: '#5b9fb0', sun: '#fff0cf', sunI: 3.7, amb: '#a9d8ff', ambG: '#d8c08a', ambI: 1.75, deep: '#04527e', shal: '#2fd0c4', fog: .00165, cloudL: '#ffffff', cloudD: '#9fc4dd', exp: 1.0, sat: 1.06 },
+  { zen: '#2f6ea6', mid: '#f0b48a', hor: '#ffd9a0', gnd: '#8a6f7a', sun: '#ffb067', sunI: 3.3, amb: '#b7bfe0', ambG: '#d59a70', ambI: 1.45, deep: '#0d4968', shal: '#3bb7a8', fog: .0021, cloudL: '#ffe0b0', cloudD: '#b98a96', exp: 1.02, sat: 1.08 },
+  { zen: '#0c2c50', mid: '#3b6f92', hor: '#f3a88f', gnd: '#23404f', sun: '#cfe3ff', sunI: 2.15, amb: '#7fa9d2', ambG: '#94809a', ambI: 1.75, deep: '#06304c', shal: '#1f9c9c', fog: .00135, cloudL: '#ffc7ad', cloudD: '#3f6384', exp: 1.12, sat: 1.05 },
+].map(k => Object.fromEntries(Object.entries(k).map(([n, v]) => [n, typeof v === 'string' ? C(v) : v])));
+
+export const U = {
+  uTime: { value: 0 }, uTide: { value: new THREE.Vector2(0, 0) }, uDusk: { value: 0 }, uPull: { value: 0 }, uUnder: { value: 0 },
+  uSunDir: { value: V3(-.6, .7, -.25).normalize() }, uSunCol: { value: C('#fff') }, uMoonDir: { value: V3(.2, .5, -.8).normalize() },
+  uMoonX: { value: V3(1, 0, 0) }, uMoonY: { value: V3(0, 1, 0) }, uMoonR: { value: .05 }, uLightDir: { value: V3(0, 1, 0) }, uLightCol: { value: C('#fff') },
+  uZen: { value: C('#000') }, uMid: { value: C('#000') }, uHor: { value: C('#000') }, uGnd: { value: C('#000') },
+  uDeep: { value: C('#000') }, uShal: { value: C('#000') }, uFog: { value: .002 }, uCloudL: { value: C('#000') }, uCloudD: { value: C('#000') },
+  uHgt: { value: null }, uNrm: { value: null }, uMask: { value: null }, uNoi: { value: null }, uWatN: { value: null },
+  uPlayer: { value: V3(0, 0, 0) }, uCamP: { value: V3(0, 0, 0) }, uFlash: { value: 0 }, uAurora: { value: 0 },
+};
+
+export const COMMON = /* glsl */`
+uniform float uTime,uDusk,uPull,uUnder,uMoonR,uFog,uFlash,uAurora;
+uniform vec3 uSunDir,uSunCol,uMoonDir,uMoonX,uMoonY,uLightDir,uLightCol,uZen,uMid,uHor,uGnd,uDeep,uShal,uCloudL,uCloudD,uPlayer,uCamP;
+uniform sampler2D uHgt,uNrm,uMask,uNoi,uWatN;
+${TIDE_GLSL}${WAVES_GLSL}
+#define W2UV(p) ((p)/${SIZE.toFixed(1)}+.5)
+vec3 whiteLit(){ return uLightCol*.60+uMid*.28+uHor*.36; }
+float groundAt(vec2 p){ return texture2D(uHgt,W2UV(p)).r; }
+vec3 skyAt(vec3 d){
+  float h=max(d.y,0.);
+  float s=max(dot(d,uSunDir),0.), m=max(dot(d,uMoonDir),0.);
+  float side=.5+.5*dot(normalize(d.xz+1e-4),normalize(uSunDir.xz));
+  vec3 hor=mix(uHor,mix(uMid,uHor,.42+.58*side),uDusk);
+  vec3 c=mix(hor,uMid,smoothstep(.0,.23,h));
+  c=mix(c,uZen,smoothstep(.12,.82,h));
+  c+=uSunCol*(pow(s,5.)*.07+pow(s,48.)*.22)*(1.-uDusk*.75);
+  c+=vec3(1.,.93,.78)*(pow(m,7.)*.05+pow(m,42.)*.09)*uDusk;
+  if(d.y<0.) c=mix(c,uGnd,smoothstep(0.,-.3,d.y));
+  return c;
+}
+// The moon: x = how much of it covers this direction, yzw = its colour
+vec4 moonAt(vec3 d){
+  if(dot(d,uMoonDir)<.5) return vec4(0.);
+  vec2 p=vec2(dot(d,uMoonX),dot(d,uMoonY))/uMoonR; float r=length(p);
+  float a=smoothstep(1.012,.988,r); if(a<=0.) return vec4(0.);
+  float z=sqrt(max(1.-r*r,0.)); vec2 q=p/(1.+z*.55);
+  float sea=smoothstep(.47,.60,texture2D(uNoi,q*.23+vec2(.31,.62)).r);
+  float pit=texture2D(uNoi,q*.52+.2).a, pit2=texture2D(uNoi,q*1.3+.55).a;
+  vec3 c=mix(vec3(1.,.93,.77),vec3(.60,.70,.74),sea*.9);
+  float rad=.05+.26*texture2D(uNoi,q*.31+.77).r; c*=1.-.15*smoothstep(rad,rad*.6,pit)+.09*smoothstep(.07,.0,abs(pit-rad*1.08));
+  c*=1.-.09*smoothstep(.15,.03,pit2);
+  c*=mix(.66,1.06,pow(z,.45)); 
+  c=mix(c,vec3(1.,.985,.93)*1.25,smoothstep(.55,1.,dot(normalize(vec3(p,z)),normalize(vec3(-.55,.5,.35))))*.35);
+  return vec4(a,c*mix(.85,.90,uDusk));
+}
+float caustic(vec2 p){
+  float a=texture2D(uNoi,p*.085+uTime*vec2(.011,.007)).g, b=texture2D(uNoi,p*.071-uTime*vec2(.009,.012)+.37).g;
+  return pow(min(a,b),2.2)*2.3;
+}
+vec3 fogged(vec3 c,vec3 wp){
+  vec3 v=wp-uCamP; float dist=length(v); vec3 d=v/max(dist,1e-3);
+  if(uUnder>.5){
+    vec3 w=mix(uDeep*.75,uShal*.62+uDeep*.25,clamp(d.y*.8+.42,0.,1.));
+    return mix(c*exp(-dist*vec3(.075,.02,.014)),w,1.-exp(-dist*.034));
+  }
+  float f=1.-exp(-pow(dist*uFog,1.28)); f*=mix(1.,.62,clamp(wp.y/80.,0.,1.));
+  return mix(c,skyAt(normalize(vec3(d.x,max(d.y,0.)*.7+.035,d.z))),clamp(f,0.,1.));
+}
+// What water does to anything beneath its surface, seen from above
+vec3 sunk(vec3 c,vec3 alb,vec3 wp,vec3 n){
+  float dep=tideAt(wp.xz,0.)-wp.y; if(dep<=0.) return c;
+  float up=clamp(n.y*.7+.4,0.,1.);
+  c+=alb*uLightCol*caustic(wp.xz+n.xz*.6)*up*exp(-dep*.13)*smoothstep(0.,.5,dep)*.30;
+  if(uUnder>.5) return c*mix(vec3(1.),vec3(.5,.86,.95),clamp(dep*.1,0.,1.));
+  return mix(c*exp(-dep*vec3(.26,.055,.04)),uDeep*.62,1.-exp(-dep*.055));
+}
+`;
+
+// Plants dissolve when they are up against the lens or stand between it and the player
+const CUT = /* glsl */`{ vec3 a=vW-uCamP, b=uPlayer+vec3(0.,.85,0.)-uCamP; float L=max(length(b),.1), al=dot(a,b)/L, off=length(a-b*(al/L));
+  float gone=max(smoothstep(L-.5,L-1.5,al)*step(0.,al)*smoothstep(1.55,.75,off),smoothstep(3.3,1.3,length(a)));
+  if(gone>.001&&gone*1.02>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }`;
+
+// Give one of three.js's materials our light, water and air. `o.vert` moves the world position `w`.
+export function patch(mat, o = {}) {
+  mat.fog = false;
+  mat.customProgramCacheKey = () => 'mp' + (o.key || '') + (o.leaf ? 'L' : '') + (o.aux ? 'A' : '') + (o.rim || 0) + (o.nosea ? 'n' : '') + (o.cut ? 'c' : '');
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U, o.uniforms || {});
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW; ${o.aux ? 'attribute vec2 aux; varying float vGlow;' : ''}\n${o.vhead || ''}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vnormal || ''}`)
+      .replace('#include <project_vertex>', `
+        vec4 w=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          w=instanceMatrix*w;
+        #endif
+        w=modelMatrix*w;
+        ${o.aux ? `vGlow=aux.x; if(aux.y>0.){ float ph=dot(w.xz,vec2(.11,.09)); vec2 g=vec2(sin(uTime*1.25+ph)+.5*sin(uTime*2.9+ph*3.1),cos(uTime*1.05+ph*1.2)*.6); w.xz+=g*aux.y*.13; w.y-=dot(g,g)*aux.y*.012; }` : ''}
+        ${o.vert || ''}
+        vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;`)
+      .replace('#include <worldpos_vertex>', 'vec4 worldPosition=w;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW; ${o.aux ? 'varying float vGlow;' : ''}\n${o.fhead || ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.cut ? CUT : ''}\n${o.color || ''}`)
+      .replace('#include <normal_fragment_maps>', `${o.leaf ? 'normal=normalize(vNormal);' : ''}\n${o.normal || ''}`)
+      .replace('#include <opaque_fragment>', `
+        vec3 nW=inverseTransformDirection(normal,viewMatrix), alb=diffuseColor.rgb;
+        ${o.leaf ? 'outgoingLight+=alb*uLightCol*pow(max(dot(normalize(vW-uCamP),uLightDir),0.),3.)*.35;' : ''}
+        ${o.rim ? `{ vec3 vd=normalize(uCamP-vW); float rm=pow(1.-max(dot(nW,vd),0.),3.); outgoingLight+=skyAt(normalize(nW+vec3(0.,.3,0.)))*rm*${(+o.rim).toFixed(2)}; }` : ''}
+        ${o.aux ? 'outgoingLight+=alb*vGlow*mix(.35,1.,uDusk);' : ''}
+        ${o.late || ''}
+        ${o.nosea ? '' : 'outgoingLight=sunk(outgoingLight,alb,vW,nW);'}
+        outgoingLight=fogged(outgoingLight,vW);
+        #include <opaque_fragment>`);
+  };
+  return mat;
+}
+
+// ---- generated textures ----
+function tileNoise(size, cells, seed) {
+  const r = rng(seed), gx = [], gy = [];
+  for (let i = 0; i < cells * cells; i++) { const a = r() * TAU; gx.push(Math.cos(a)); gy.push(Math.sin(a)); }
+  const out = new Float32Array(size * size), f = t => t * t * t * (t * (t * 6 - 15) + 10);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = i / size * cells, y = j / size * cells, X = x | 0, Y = y | 0, u = x - X, v = y - Y;
+    const g = (a, b) => { const k = (Y + b) % cells * cells + (X + a) % cells; return gx[k] * (u - a) + gy[k] * (v - b); };
+    out[j * size + i] = lerp(lerp(g(0, 0), g(1, 0), f(u)), lerp(g(0, 1), g(1, 1), f(u)), f(v));
+  }
+  return out;
+}
+function worley(size, cells, seed) {
+  const r = rng(seed), px = [], py = []; for (let i = 0; i < cells * cells; i++) { px.push(r()); py.push(r()); }
+  const f1 = new Float32Array(size * size), f2 = new Float32Array(size * size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = i / size * cells, y = j / size * cells, X = x | 0, Y = y | 0; let a = 9, b = 9;
+    for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) {
+      const k = (Y + q + cells) % cells * cells + (X + p + cells) % cells, d = Math.hypot(X + p + px[k] - x, Y + q + py[k] - y);
+      if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    f1[j * size + i] = a; f2[j * size + i] = b;
+  }
+  return [f1, f2];
+}
+export function makeTextures(ground, aniso) {
+  const S = 256, oct = [[4, .5], [8, .27], [16, .15], [32, .08]].map(([c, a], i) => [tileNoise(S, c, 11 + i), a]);
+  const fine = tileNoise(S, 48, 91), fine2 = tileNoise(S, 24, 92), [w1, w2] = worley(S, 9, 5), [d1] = worley(S, 7, 8);
+  const px = new Uint8Array(S * S * 4);
+  for (let i = 0; i < S * S; i++) {
+    let n = 0; for (const [o, a] of oct) n += o[i] * a;
+    px[i * 4] = clamp(.5 + n * 1.05) * 255;
+    px[i * 4 + 1] = clamp(1 - (w2[i] - w1[i]) * 2.1) * 255;
+    px[i * 4 + 2] = clamp(.5 + fine[i] * .5 + fine2[i] * .35) * 255;
+    px[i * 4 + 3] = clamp(d1[i]) * 255;
+  }
+  const tex = (data, w, fmt, type, wrap, mip = true) => {
+    const t = new THREE.DataTexture(data, w, w, fmt, type);
+    t.wrapS = t.wrapT = wrap; t.magFilter = THREE.LinearFilter; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    t.generateMipmaps = mip; t.anisotropy = mip ? aniso : 1; t.needsUpdate = true; return t;
+  };
+  U.uNoi.value = tex(px, S, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.RepeatWrapping);
+  // small ripples for the sea: a sum of sine waves that tiles
+  const r = rng(3), W = []; for (let i = 0; i < 46; i++) { const a = r() * TAU, k = 3 + Math.pow(r(), 1.6) * 26; W.push([Math.round(Math.cos(a) * k), Math.round(Math.sin(a) * k), r() * TAU, 1 / Math.pow(k, .82)]); }
+  const wn = new Uint8Array(S * S * 4);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    let dx = 0, dy = 0, h = 0;
+    for (const [a, b, p, m] of W) { const q = (a * i + b * j) / S * TAU + p, c = Math.cos(q) * m; dx += a * c; dy += b * c; h += Math.sin(q) * m; }
+    const o = (j * S + i) * 4; wn[o] = clamp(.5 + dx * .021) * 255; wn[o + 1] = clamp(.5 + dy * .021) * 255; wn[o + 2] = clamp(.5 + h * .16) * 255; wn[o + 3] = 255;
+  }
+  U.uWatN.value = tex(wn, S, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.RepeatWrapping);
+  const n = Math.sqrt(ground.h.length), hf = new Uint16Array(n * n); for (let i = 0; i < n * n; i++) hf[i] = THREE.DataUtils.toHalfFloat(ground.h[i]);
+  U.uHgt.value = tex(hf, n, THREE.RedFormat, THREE.HalfFloatType, THREE.ClampToEdgeWrapping, false);
+  U.uNrm.value = tex(ground.nrm, n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.ClampToEdgeWrapping);
+  U.uMask.value = tex(ground.mask, n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.ClampToEdgeWrapping);
+}
+
+// ---- time of day ----
+const tmp = new THREE.Color();
+export class Air {
+  constructor(scene) {
+    this.sun = new THREE.DirectionalLight('#fff', 3); this.hemi = new THREE.HemisphereLight('#fff', '#fff', 1); this.fill = new THREE.DirectionalLight('#ffb48c', 0);
+    this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -.0006; s.normalBias = .05;
+    this.span(46); scene.add(this.sun, this.sun.target, this.hemi, this.fill); this.expo = 1; this.sat = 1;
+  }
+  span(r) { const c = this.sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 260; c.updateProjectionMatrix(); this.r = r; }
+  update(tide, focus) {
+    const d = tide.dusk, a = d < .5 ? KEYS[0] : KEYS[1], b = d < .5 ? KEYS[1] : KEYS[2], t = d < .5 ? d * 2 : d * 2 - 1;
+    const mix = (u, k) => u.value.copy(a[k]).lerp(b[k], t);
+    mix(U.uZen, 'zen'); mix(U.uMid, 'mid'); mix(U.uHor, 'hor'); mix(U.uGnd, 'gnd'); mix(U.uDeep, 'deep'); mix(U.uShal, 'shal'); mix(U.uCloudL, 'cloudL'); mix(U.uCloudD, 'cloudD');
+    U.uFog.value = lerp(a.fog, b.fog, t); this.expo = lerp(a.exp, b.exp, t); this.sat = lerp(a.sat, b.sat, t);
+    U.uDusk.value = d; U.uPull.value = tide.pull; U.uTide.value.set(tide.phase, tide.t);
+    // the sun slides down in the west while the moon swells in the north
+    const el = lerp(.86, -.22, smooth(0, .8, d)), az = lerp(-1.95, -1.72, d);
+    U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    const me = lerp(.66, .345, tide.pull), ma = lerp(2.7, 2.93, tide.pull); // measured from south, so this is just east of north
+    const M = U.uMoonDir.value.set(Math.sin(ma) * Math.cos(me), Math.sin(me), Math.cos(ma) * Math.cos(me));
+    U.uMoonX.value.set(0, 1, 0).cross(M).normalize(); U.uMoonY.value.crossVectors(M, U.uMoonX.value);
+    U.uMoonR.value = lerp(.045, .215, tide.pull);
+    // one shadow-casting light, handed from sun to moon while both are faint
+    const day = smooth(.56, .30, d), nite = smooth(.56, .86, d), L = U.uLightDir.value;
+    if (d < .56) L.copy(U.uSunDir.value).setY(Math.max(U.uSunDir.value.y, .22)); else L.copy(M).setY(M.y + .42);
+    L.normalize(); tmp.copy(a.sun).lerp(b.sun, t);
+    this.sun.color.copy(tmp); this.sun.intensity = lerp(a.sunI, b.sunI, t) * Math.max(day, nite, .04);
+    U.uSunCol.value.copy(tmp).multiplyScalar(day); U.uLightCol.value.copy(tmp).multiplyScalar(this.sun.intensity / Math.PI);
+    this.hemi.color.copy(a.amb).lerp(b.amb, t); this.hemi.groundColor.copy(a.ambG).lerp(b.ambG, t); this.hemi.intensity = lerp(a.ambI, b.ambI, t);
+    // a soft second light: the last of the sunset on the side the moon does not reach
+    this.fill.color.setRGB(lerp(.55, 1, d), lerp(.75, .52, d), lerp(1, .36, d)); this.fill.intensity = lerp(.45, 1.15, d); this.fill.position.set(lerp(.7, -.55, d), lerp(.35, .28, d), .75);
+    // keep the shadow box on the player, moved in whole texels so edges do not crawl
+    const px = this.r * 2 / this.sun.shadow.mapSize.x, s = this.sun, q = this._q ||= new THREE.Quaternion(), v = this._v ||= new THREE.Vector3(), m = this._m ||= new THREE.Matrix4();
+    m.lookAt(L, v.set(0, 0, 0), s.up); q.setFromRotationMatrix(m); v.copy(focus).applyQuaternion(q.clone().invert());
+    v.x = Math.round(v.x / px) * px; v.y = Math.round(v.y / px) * px; v.applyQuaternion(q);
+    s.target.position.copy(v); s.position.copy(v).addScaledVector(L, 130);
+  }
+}
