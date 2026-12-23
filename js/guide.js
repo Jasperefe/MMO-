@@ -14,16 +14,16 @@ export const COACH = {
   hook: { t: 'Look at the shining stone, then throw your hook', k: ['F', 'or click'], h: 'Look at the shining stone, then press Hook', show: 'hook', ev: 'swings' },
   glide: { t: 'Jump off, then jump again in the air to open your cape', k: ['Space', 'Space'], h: 'Jump off, then press Jump again in the air', show: 'jump', ev: 'glides' },
   bell: { t: 'Ring the bell', k: ['F', 'or E'], h: 'Look at the bell and press Hook', show: 'hook' },
-  dig: { t: 'Look at the sparkles and pull three times', k: ['F', 'or click'], h: 'Look at the sparkles and press Hook three times', show: 'hook', ev: 'digs' },
-  rip: { t: 'Its shell is too hard. Rip it off with the hook', k: ['F', 'or click'], h: 'Look at the crab and press Hook to rip off its shell', show: 'hook', ev: 'shells' },
+  dig: { t: 'Look at the sparkles and pull three times', k: ['F', 'or click'], h: 'Look at the sparkles. Press Hook 3 times', show: 'hook', ev: 'digs' },
+  rip: { t: 'Its shell is too hard. Rip it off with the hook', k: ['F', 'or click'], h: 'Press Hook to rip off its shell', show: 'hook', ev: 'shells' },
   hit: { t: 'Now hit it', k: ['Q', 'or right click'], h: 'Now press Hit', show: 'hit', ev: 'crabs' },
   tame: { t: 'Hook the big crab to make friends', k: ['F', 'or click'], h: 'Look at the big crab and press Hook', show: 'hook' },
   ride: { t: 'Climb on', k: ['E'], h: 'Press the red button to climb on', show: 'use', near: 6 },
   leap: { t: 'Skitter can jump too', k: ['Space'], h: 'Skitter can jump too. Press Jump', show: 'jump', ok: g => (g.player.mount?.off || 0) > .8 },
-  sail: { t: 'Hold forward to fill the sail, steer left and right', k: ['W', 'A', 'D'], h: 'Push your left thumb up to sail, left and right to steer', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.mount?.speed > 6 ? dt : 0)) > 1.2 },
+  sail: { t: 'Hold forward to fill the sail, steer left and right', k: ['W', 'A', 'D'], h: 'Thumb up to sail, left and right to steer', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.mount?.speed > 6 ? dt : 0)) > 1.2 },
   fish: { t: 'Face the water and throw your line', k: ['F', 'or click'], h: 'Face the water and press Hook', show: 'hook', ok: g => !!g.player.fish },
-  dive: { t: 'Dive down. Come up before your air runs out', k: ['C'], h: 'Hold Dive to go down. Come up before your air runs out', show: 'dive', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.state === 'dive' ? dt : 0)) > 2 },
-  throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Look at an urchin and press Hook to throw it at a crab', show: 'hook', ev: 'urchins' },
+  dive: { t: 'Dive down. Come up before your air runs out', k: ['C'], h: 'Hold Dive to go down. Watch your air', show: 'dive', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.state === 'dive' ? dt : 0)) > 2 },
+  throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Hook an urchin to throw it at a crab', show: 'hook', ev: 'urchins' },
 };
 
 export class Guide {
