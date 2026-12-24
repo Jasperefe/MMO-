@@ -78,7 +78,7 @@ Others: `setup`, `tick`, `end`, `intro` (a film before), `outro` (a film after),
 
 **Colours.** Dark blue `#0f1f4b`, moon yellow `#ffd84d`, crab red `#ff5a3c`, sea blues. Display font Bagel Fat One, text Rubik. In the menus everything that fills up fills up with water.
 
-**Phones.** Smallest screen: 852 by 283 (iPhone in Safari, sideways, with its bars, 59 px safe areas left and right). Check every new screen at 852x283, 932x430, 1024x768 and 1920x1080.
+**Phones.** Smallest screen: 852 by 283 (iPhone in Safari, sideways, with its bars and tabs, 59 px safe areas left and right). The owner's iPhone usually shows 852 by 329. Check every new screen at 852x283, 852x329, 932x430, 1024x768 and 1920x1080.
 
 **Speed.** At most 100 draw calls and 0.6 million triangles in a level after 24, shadows included. (The islands need 140 to 350 calls and 0.8 to 1.4 million. Do not add to that.) Copies of one shape go through `prop()` or a `Pool`.
 
@@ -111,6 +111,7 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `reward.mjs [paid,left,dry]` | the adverts a player chooses: watched to the end, closed early, nothing to show |
 | `rescue.mjs 25 74 hit` (or `fall`, or `1 1 hit 7 endless`) | knocks you out in every level, takes the second chance and looks whether the level goes on |
 | `offers.mjs 852 283 1 59`, `title.mjs` | pictures of every screen with an advert, and of the start screen in eight sizes |
+| `bars.mjs tag 852 329 393` | the loading picture on a phone whose browser bar takes part of the height (width, what you see, height without the bar) |
 | `load.mjs` | what a player sees when a file gets lost on the way: the page tries again by itself, twice, and then says so |
 | `dbg3.mjs LEVEL SECONDS EVERY "[js]"` | traces anything while the robot plays |
 
@@ -136,6 +137,7 @@ For GameDistribution: `python3 for-claude/make-zip.py . who-stole-the-sea-gamedi
 * **Waiting for something that never comes.** Everything that needs the player to stand somewhere must also work when he is two metres away.
 * **Never change the save keys** or the numbers of finished levels.
 * **iPhone Safari** pauses sound until the first tap, has a bar at the top that comes and goes, and takes the graphics away when memory runs out. Free what a stage made (`Stage.free`).
+* **Never write `vh` in the CSS.** While Safari on an iPhone shows its bar, `100vh` is higher than what you see. That left an empty strip beside the loading picture. Use `calc(50*var(--vh))`, and test with `bars.mjs`.
 * **Search and replace over all files** once changed the address of the cloud save. Look at every hit.
 
 ## 9. Adverts
