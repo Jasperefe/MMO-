@@ -101,6 +101,9 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `long.mjs` | plays many levels in a row and watches memory |
 | `lost.mjs 5` | takes the graphics away in the middle of a level |
 | `pacesim.mjs` | how the picture setting behaves on ten made-up devices |
+| `mash.mjs 1 74 14` | presses everything at random for 14 s in every level and looks for crashes |
+| `tour2.mjs "5:6,27:14" 852 393` | one picture from the middle of each level (level:seconds) |
+| `art.mjs NAME 1280 720 hero2 2 '{...}' 'css'` | stages the store pictures (hero, Skitter, the moon with her eyes open) |
 | `dbg3.mjs LEVEL SECONDS EVERY "[js]"` | traces anything while the robot plays |
 
 Before publishing: all robots, normal and clumsy, on every level that could be touched by the change. Changes to `player.js` or `solids.js` touch all of them.
