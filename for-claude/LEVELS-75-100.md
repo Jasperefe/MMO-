@@ -134,7 +134,7 @@ From now on the health bar, the talk window and the credits say Captain Finch. S
 
 ### New toys
 
-* **Light feet.** `this.grav = .38`. A jump goes 5 to 6 m high and lasts two seconds. There is no air, so the cape does not open: a second press gives one short push instead (one per jump, `stage.noGlide`, see the code guide). Lamps, coins and enemies are placed for jumps of 9 to 14 m.
+* **Light feet.** `this.grav = .38`. A jump goes 5 to 6 m high and lasts two seconds. There is no air, so the cape does not open: a second press gives one short push instead, once per jump (new: let `doLand` in `player.js` ask the stage before it opens the cape). Lamps, coins and enemies are placed for jumps of 9 to 14 m.
 * **Drops of sea.** Inside a drop you swim in every direction. When you leave it you keep your speed. Within 4 m of another drop you are pulled gently towards it. Missing one costs no heart: the moon's pull brings you back to the last drop in two seconds.
 * **She looks.** Now and then an eye opens and looks at you. Stand still while it looks. Used in 96 and 99, first shown harmlessly in 89.
 
@@ -225,7 +225,7 @@ What worked so far, measured with the test robots:
 * Every level shows its new thing **safely once** before it can hurt.
 * Three things may be difficult at the same time, never four.
 * Red strip or red ring always means: something lands here. Yellow means: this is where you go. Never use the two colours for anything else.
-* After three tries a level gets a little easier by itself (`rough(n, ease)`), and nobody is told.
+* After every second failed try a level gets a little easier by itself, three times at most (`rough(n, ease)`), and nobody is told.
 * Levels are 45 to 100 seconds long. Bosses may take 160.
 
 Raise the difficulty by asking for two known things at once, not by more health or more damage.

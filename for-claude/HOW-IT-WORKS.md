@@ -35,7 +35,7 @@ In a console the whole game is `window.wsts`. The robots use it.
 | Under the Blue Hole | 62 to 74 | `deep.js` (on foot), `cart.js` (mine cart), `fall.js` (falling), `deepmaps.js`, `cavekit.js`, `deepfoes.js`, `kraken.js` |
 
 * **Picture:** `pace.js` decides the detail. It starts at the top and only steps down when that really makes frames faster. `post.js` does glow, light shafts and colour. `gfx.js` has `patch(material, {...})` for all materials and `look(...)` for skies.
-* **Saving:** `localStorage`, key `wsts-1`. `save.lv` = `{ at: next level, done: { n: [stars, best] }, tr }`, `save.shells`, `save.flags`. Never rename keys without copying the old ones over.
+* **Saving:** `localStorage`, key `wsts-1`. `save.lv` = `{ at: next level, done: { n: [stars, best time] }, tr: next Moon Trial }` (stars are three bits: 1 finished, 2 in time, 4 the special wish), `save.shells`, `save.flags`. Never rename keys without copying the old ones over.
 * **If the graphics are taken away** by the phone: `gone()` in `main.js` saves, says so and loads the page again.
 
 ## 3. What a level looks like
@@ -78,7 +78,7 @@ Others: `setup`, `tick`, `end`, `intro` (a film before), `outro` (a film after),
 
 **Phones.** Smallest screen: 852 by 283 (iPhone in Safari, sideways, with its bars, 59 px safe areas left and right). Check every new screen at 852x283, 932x430, 1024x768 and 1920x1080.
 
-**Speed.** At most 100 draw calls and 0.6 million triangles in a level, shadows included. Copies of one shape go through `prop()` or a `Pool`.
+**Speed.** At most 100 draw calls and 0.6 million triangles in a level after 24, shadows included. (The islands need 140 to 350 calls and 0.8 to 1.4 million. Do not add to that.) Copies of one shape go through `prop()` or a `Pool`.
 
 **Danger.** Red strip or ring: something lands here. Yellow: go here. Nothing hurts without a warning.
 
@@ -94,7 +94,7 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `levels.mjs 1 24` | the same for the island levels |
 | `solid.mjs home 30 60`, `solid.mjs 63,65 40 8 [1]` | walks into everything and reports what lets you through. With `1` it jumps, with `crab`, `boat` or `swim` it rides or swims (only `home`) |
 | `wheres.mjs LEVEL x,z,y`, `where.mjs x,z,y` | a picture of one place and what is solid there |
-| `ui.mjs 852 283 touch 59` | photographs every menu and looks for text that is cut off, things that overlap and buttons that are too small |
+| `ui.mjs 852 283 1 59` | (width, height, `1` for a touch screen, safe area) photographs every menu and looks for text that is cut off, things that overlap and buttons that are too small |
 | `ices.mjs TAG LEVEL 1,4,9 852 393 deep` | pictures while the robot plays |
 | `intro.mjs`, `outro.mjs`, `ahead.mjs` | pictures of films and cards |
 | `costs.mjs 62,63` | draw calls and triangles |
@@ -119,7 +119,7 @@ For GameDistribution: put the ID into `config.js`, zip everything except `for-cl
 ## 8. Mistakes not to repeat
 
 * **Things without a body.** `model()` only makes things solid when `k.auto = true` or a part says `hit: 1`. Half a world was walk-through because of this. Run `solid.mjs` on every new map.
-* **`this.x = null` in a constructor hides a method `x()`.** The edges of three worlds were open for weeks because of one such line.
+* **`this.x = null` in a constructor hides a method `x()`.** The edges of three worlds stood open because of one such line, and no robot noticed, because robots do not try to leave.
 * **Ground is not a wall by itself.** `Player.cliff()` stops you at steep ground, `Deep.bound()` stops you where the roof comes down. New kinds of stages need the same care.
 * **A big prop placed with `ground.at()` moves when you change the ground under it.** Give it a fixed `y`.
 * **Robots get stuck on corners.** `window.wiggle` walks them round. Switch it off on maps where standing still is part of the game.
