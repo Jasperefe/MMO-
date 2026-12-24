@@ -1,0 +1,4 @@
+// The card between levels, as a player sees it: node for-claude/test/ahead.mjs tag w h level
+import { level } from './lv.mjs'; const [, , tag, w = '852', h = '393', ...L] = process.argv; const b = await level(60, { w: +w, h: +h, touch: true, opt: { q: 'low' }, save: { lv: { v: 2, at: 75, tr: 2, done: Object.fromEntries(Array.from({ length: 74 }, (_, i) => [i + 1, [1, 50]])) } } }); await b.begin(); let i = 0;
+for (const n of L) { await b.ev(n => { window.__test = false; const g = wsts; g.ui.onClose = null; g.levels.play(n); }, +n); await b.p.waitForTimeout(1100); await b.p.screenshot({ path: `shots/${tag}${++i}.jpg`, type: 'jpeg', quality: 88 }); await b.p.waitForTimeout(2600); console.log(await b.L(), await b.ev(() => [wsts.halt, document.getElementById('fade').childElementCount])); await b.ev(() => { window.__test = true; }); await b.run(.2); }
+await b.done();

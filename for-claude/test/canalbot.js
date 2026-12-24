@@ -1,0 +1,11 @@
+// A robot for the river: canalauto(seconds, {clumsy})
+window.canalauto = (maxT, o = {}) => {
+  const g = wsts, L = g.levels, I = g.input, R0 = L.run, cz = o.clumsy || 0; let t = 0, hits = 0, lastR = -9, rel = 0; const log = [];
+  while (t < maxT) {
+    const S = g.stage, R = L.run; if (!S || !S.T || R !== R0) break; if (R.state !== 'go') { I.stick = [0, 0]; for (let i = 0; i < 90 && !g.ui.pan; i++) { g.step(1 / 30); t += 1 / 30; } break; }
+    const next = S.act.filter(q => (q.k === 'bar' || q.k === 'reef') && !q.done && q.d > S.d - 1).sort((a, b) => a.d - b.d)[0]; let w = null; if (next) { const dx = next.d - S.d; if (dx < S.v * (cz ? 1.0 + Math.random() * .4 : 1.15)) w = next.k === 'bar' ? 0 : 1; } const busy = S.act.some(q => (q.k === 'bar' || q.k === 'reef') && Math.abs(q.d - S.d) < 1.8); if (w != null && S.to !== w && !busy && g.time - lastR > .45) { I.press('jump'); lastR = g.time; rel = 1; }
+    let best = 0, bc = 1e9; for (let a = -4; a <= 4; a += .5) { let c = Math.abs(a - S.a) * .25; for (const q of S.act) { const dx = q.d - S.d; if (dx < -1 || dx > 34) continue; const k = 1 - dx / 40; if (q.k === 'post' && Math.abs(q.a - a) < 2.1) c += 60 * k; else if (q.k === 'jelly' && Math.abs(q.a - a) < 2) c += 50 * k; else if (q.k === 'log' && Math.abs(q.a - a) < 3) c += 50 * k; else if ((q.k === 'chest' || q.k === 'power' || q.k === 'shard') && dx < 22) c += Math.min(4, Math.abs(q.a - a)) * (q.k === 'shard' ? .12 : .6) * k; } if (c < bc) { bc = c; best = a; } } if (cz) best += (Math.random() - .5) * 2 * cz;
+    I.stick = [Math.max(-1, Math.min(1, -(best - S.a) * .7 * -1 - S.va * .05)), 0]; if (o.hook) o.hook(S, R, t); g.step(1 / 30); t += 1 / 30; if (rel) { rel = 0; I.release('jump'); }
+    if (R.hurt > hits) { log.push(`hurt@${S.d | 0} v${S.v.toFixed(0)} y${S.y.toFixed(1)} ${S.act.filter(q => Math.abs(q.d - S.d) < 3 && !/shard|chest|power|pad/.test(q.k)).map(q => q.k + ':' + q.a.toFixed(1)).join('/')} a${S.a.toFixed(1)}`); hits = R.hurt; } if (o.until?.(S, R, t)) break;
+  } I.stick = [0, 0]; const S = g.stage, R = R0; return { n: R.n, name: R.D.name, state: R.state, why: R.why, t: +R.t.toFixed(1), par: R.D.par, c: R.c, hurt: R.hurt, m: R.m, got: S?.got, passed: S?.passed, d: S?.d | 0, sc: S?.sc, v: S?.v?.toFixed(1), star: R.D.star.c?.(g, R), stat: R.stat, log: log.slice(0, 12) };
+};

@@ -14,7 +14,7 @@ export class Player {
   place(x, z, yaw, y) { this.pos.set(x, y ?? this.g.floorAt(x, z, 99), z); this.vel.set(0, 0, 0); if (yaw != null) this.yaw = yaw; this.state = 'idle'; this.onGround = true; this.mount = null; this.fish = null; this.stepOff = 0; this.g.rig.ready = false; }
   floor(pad = 0) { const g = this.g, t = g.ground.at(this.pos.x, this.pos.z), s = g.solids.floor(this.pos.x, this.pos.z, this.pos.y + STEP, pad); this.on = s > t ? g.solids.hit : null; return Math.max(t, s); }
   hurt(n, x, z, k = 7) {
-    if (this.inv > 0 || this.state === 'swept' || this.g.mode !== 'play') return false; const g = this.g; if (g.stage?.shield?.(x, z)) return false; if (this.mount?.hurt) return this.mount.hurt(n, x, z); this.inv = 1.15; this.calm = 0; this.hp = Math.max(0, this.hp - n); const a = Math.atan2(this.pos.x - x, this.pos.z - z); if (this.mount) g.dismount(); if (this.fish) g.fishing.stop(); this.vel.set(Math.sin(a) * k, 5, Math.cos(a) * k); this.onGround = false; this.state = 'air'; this.av.play('hurt', .45); this.av.sq.v = 5; g.rig.bump(.7); g.post.hurt = .8; g.audio.hurt(); g.fx.burst(this.pos.x, this.pos.y + .8, this.pos.z, 9, { shape: 'star', color: '#ff9a8a', size: .2, speed: 4, life: .4, glow: 1 }); g.ui.hearts();
+    if (this.inv > 0 || this.state === 'swept' || this.g.mode !== 'play') return false; const g = this.g; if (g.stage?.shield?.(x, z)) return false; if (this.mount?.hurt) return this.mount.hurt(n, x, z); this.inv = g.time - (this.hurtAt ?? -9) < 3.4 ? 2.2 : 1.15; this.hurtAt = g.time; /* two knocks in a row: time to get out of there */ this.calm = 0; this.hp = Math.max(0, this.hp - n); const a = Math.atan2(this.pos.x - x, this.pos.z - z); if (this.mount) g.dismount(); if (this.fish) g.fishing.stop(); this.vel.set(Math.sin(a) * k, 5, Math.cos(a) * k); this.onGround = false; this.state = 'air'; this.av.play('hurt', .45); this.av.sq.v = 5; g.rig.bump(.7); g.post.hurt = .8; g.audio.hurt(); g.fx.burst(this.pos.x, this.pos.y + .8, this.pos.z, 9, { shape: 'star', color: '#ff9a8a', size: .2, speed: 4, life: .4, glow: 1 }); g.ui.hearts();
     g.levels.hit(n); if (this.hp <= 0) g.faint(); return true;
   }
   update(dt) {
@@ -55,8 +55,8 @@ export class Player {
       if (this.onGround || this.coyote > 0) { V.y = 9.7; this.onGround = false; this.coyote = 0; this.buf = 0; this.state = 'air'; this.av.sq.x = .80; g.audio.jump(); g.fx.dust(P.x, P.y + .1, P.z, 4, this.dustC()); }
       else if (gliding) { this.state = 'air'; this.buf = 0; g.audio.cape(0); } else if (this.airT > .12) { this.state = 'glide'; this.glideT = 0; this.buf = 0; if (V.y < -4) V.y *= .5; g.audio.cape(1); this.av.sq.x = 1.14; this.yaw = Math.hypot(V.x, V.z) > 2 ? Math.atan2(V.x, V.z) : this.yaw; g.stat('glides'); }
     }
-    P.x += V.x * dt; P.z += V.z * dt; f = this.floor(this.onGround ? .12 : .04);
-    if (!this.onGround || V.y > 0) P.y += V.y * dt;
+    const x0 = P.x, z0 = P.z; P.x += V.x * dt; P.z += V.z * dt; this.cliff(x0, z0); f = this.floor(this.onGround ? .12 : .04);
+    if (!this.onGround || V.y > 0) { P.y += V.y * dt; if (V.y > 0 && P.y < f) P.y = f; }
     const snap = this.onGround && V.y <= 0 ? .55 : .02;
     if (V.y <= 0 && P.y <= f + snap) { const d = f - P.y; if (!this.onGround) this.land(-V.y); else { this.stepOff -= d; this.stepOff = clamp(this.stepOff, -.7, .7); } if (this.onGround !== null) { P.y = f; if (this.bounced) this.bounced = false; else { V.y = 0; this.onGround = true; } } }
     else { if (this.onGround) { this.coyote = .11; V.y = Math.min(V.y, 0); } this.onGround = false; }
@@ -66,6 +66,11 @@ export class Player {
     // feet: sound, dust, splashes
     if (this.onGround) { this.stepD += Math.hypot(V.x, V.z) * dt; if (this.ice > .4) { if (this.stepD > 3.1) { this.stepD = 0; g.audio.skate(wl); } if (wl > .1 && Math.random() < dt * 16) g.fx.add(P.x, P.y + .06, P.z, { shape: 'dot', size: .07, life: .4, color: '#eafcff', a: .9, g: 7, v: [-V.x * .1 + (Math.random() - .5) * 2, 1.4, -V.z * .1 + (Math.random() - .5) * 2] }); } else if (this.stepD > (Math.hypot(V.x, V.z) > 8.6 ? 2.15 : 1.6)) { this.stepD = 0; this.surf = this.ground(w); g.audio.step(this.surf); if (wade > .04) g.fx.splash(P.x, w, P.z, .35); else if (this.runT > .8) g.fx.dust(P.x, P.y + .06, P.z, 2, this.dustC(), .22); } }
     if (this.onGround && this.on == null && P.y > .3) { this.safe.x = P.x; this.safe.y = P.y; this.safe.z = P.z; }
+  }
+  // Steep ground is a wall: you slide along it, you do not end up inside it or on top of it
+  cliff(x0, z0) {
+    const G = this.g.ground, P = this.pos, V = this.vel, n = this.nrm; if (G.at(P.x, P.z) - P.y < (this.onGround ? .42 : .3)) return; G.normal(P.x, P.z, n); const l = Math.hypot(n.x, n.z); if (n.y > .72 || l < .1) return; const nx = n.x / l, nz = n.z / l; let o = .08;
+    while (o < 1.5 && G.at(P.x + nx * o, P.z + nz * o) > P.y + .25) o += .1; if (o < 1.5) { P.x += nx * o; P.z += nz * o; } else { P.x = x0; P.z = z0; } const u = V.x * nx + V.z * nz; if (u < 0) { V.x -= nx * u; V.z -= nz * u; }
   }
   land(v) {
     const g = this.g, P = this.pos; this.bounced = false; this.av.sq.x = clamp(1 - v * .022, .62, .95); if (v > 7) { g.fx.dust(P.x, P.y + .1, P.z, Math.min(14, v | 0), this.dustC(), .34); if (v > 16) g.rig.bump(.35); }

@@ -1,0 +1,4 @@
+// Pictures while the robot plays on foot: node for-claude/test/ices.mjs tag level t1,t2,… [w h] [botname]
+import { level } from './lv.mjs'; import fs from 'fs';
+const [, , tag, n, ts, w = '852', h = '393', bot = 'ice', q = 'high'] = process.argv; const b = await level(+n > 1000 ? 60 : Math.min(100, +n), { w: +w, h: +h, opt: { q }, touch: !!process.env.TOUCH }); await b.ev(fs.readFileSync(new URL(`./${bot}bot.js`, import.meta.url), 'utf8')); await b.ev(() => { wsts.save.shells = { surf: 1, ice: 1, flip: 1, cave: 1, ghost: 1, moon: 1 }; }); await b.begin(); if (+n > 1000) { await b.ev(() => { wsts.save.lv.at = 101; }); await b.play(+n); }
+let i = 0, last = 0; for (const t of ts.split(',')) { const k = +t - last; last = +t; await b.ev(([s, k]) => { const g = wsts, d = g.draw; g.draw = () => { }; window[k + "auto"](s, { watch: 1 }); g.draw = d; }, [k, bot]); await b.run(.04); await b.shot(tag + ++i); } console.log(await b.L()); await b.done();

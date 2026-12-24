@@ -18,7 +18,11 @@ export class Deep extends Walk {
   }
   get names() { return { hit: this.C.bell ? 'Bell' : 'Hit' }; }
   roof(x, z) { return this.roofF.at(x, z); }
-  bound(P, V) { super.bound(P, V); const r = this.roof(P.x, P.z) - 1.75; if (P.y > r) { P.y = r; if (V.y > 0) V.y = 0; } this.map.bound?.(this, P, V); }
+  // where the roof comes down to the floor the cave ends: you are pushed back to where a person fits
+  room(x, z) { return this.roof(x, z) - this.ground.at(x, z); }
+  bound(P, V) {
+    super.bound(P, V); let h = this.room(P.x, P.z); for (let i = 0; i < 5 && h < 1.95; i++) { const e = .3, gx = this.room(P.x + e, P.z) - this.room(P.x - e, P.z), gz = this.room(P.x, P.z + e) - this.room(P.x, P.z - e), l = hyp(gx, gz); if (l < .02) break; const nx = gx / l, nz = gz / l, o = clamp((2 - h) * 2 * e / l, .02, .4), u = V.x * nx + V.z * nz; P.x += nx * o; P.z += nz * o; if (u < 0) { V.x -= nx * u; V.z -= nz * u; } h = this.room(P.x, P.z); }
+    const r = this.roof(P.x, P.z) - 1.75; if (P.y > r) { P.y = r; if (V.y > 0) V.y = 0; } this.map.bound?.(this, P, V); }
   feel(P, on) { return on && (on.tag === 'wood' || on.tag === 'dock') ? 'wood' : 'stone'; }
   get on() { const R = this.g.levels.run; return !R || R.state === 'go'; }
   lay() {

@@ -1,7 +1,7 @@
 // The places you visit on foot in the frozen sea: how the ground lies and what stands on it.
 import * as THREE from 'three';
 import { makeNoise, rng, lerp, clamp, smooth, TAU, pick } from './core.js';
-import { shape, iceMat, puffinShape } from './icekit.js';
+import { shape, iceMat, puffinShape, waveBack, waveWall } from './icekit.js';
 import { solidMat, clothMat } from './flora.js';
 import { hull, lamp, PAL, Duo } from './props.js';
 import { model } from './kit.js';
@@ -11,6 +11,8 @@ const dune = (x, z) => N.fbm(x * .018, z * .018, 4) * 2.2 + N.fbm(x * .085, z * 
 // keep the player inside a circle, or inside a winding lane
 export const circle = R => (S, P, V) => { const r = hyp(P.x, P.z); if (r > R) { const x = P.x / r, z = P.z / r, u = V.x * x + V.z * z; P.x = x * R; P.z = z * R; if (u > 0) { V.x -= x * u; V.z -= z * u; } } };
 export const lane = (cx, w, z0, z1) => (S, P, V) => { const c = cx(P.z), W = typeof w === 'function' ? w(P.z) : w, d = P.x - c; if (Math.abs(d) > W) { P.x = c + Math.sign(d) * W; if (V.x * d > 0) V.x = 0; } if (P.z < z0) { P.z = z0; V.z = Math.max(0, V.z); } if (P.z > z1) { P.z = z1; V.z = Math.min(0, V.z); } };
+// the frozen waves that caught the ship: which one, where, turned how, how big, how high
+const CAUGHT = [[0, -6.5, 2, -PI / 2, .72, -.5], [0, 6.5, 2, PI / 2, .72, -.5], [2, 0, 33, PI, .8, -1]];
 const wave = (S, k, x, z, yaw, s = 1, sink = 1.4) => S.prop(shape('wave' + k), x, z, { yaw, s, sink, mat: iceMat, ghost: 1 });
 // frozen breakers and icebergs all the way round, with giants behind them
 function around(S, R, n, seed, o = {}) {
@@ -74,7 +76,7 @@ export const MAPS = {
     lay(S) {
       const c = this.cell, r = rng(6); for (const o of S.rooms) { const cell = (i, j) => [o.x0 + (i + .5 - o.w / 2) * c, o.z1 - (j + .5) * c]; o.cell = cell; for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) if (o.R[j][i] === '#') { const [x, z] = cell(i, j); S.prop(shape('block'), x, z, { mat: iceMat, yaw: ((i * 7 + j * 3) % 4) * PI / 2, s: 1.22, y: -.12, sy: 1 + ((i * 5 + j) % 3) * .12, tag: 'iceblock' }); S.prop(shape('cap'), x, z, { y: 1.70 * (1 + ((i * 5 + j) % 3) * .12) , yaw: ((i * 7 + j * 3) % 4) * PI / 2, s: 1.22, ghost: 1 }); if ((i + j * 3) % 4 === 0) S.prop(shape('chunk'), x + .3, z - .2, { mat: iceMat, y: 1.8, yaw: i, s: .8, ghost: 1 }); }
         // the rim of the room
-        S.build(k => { const W = o.w * c / 2, H = o.h * c, put = (x, z, L, yaw) => { const n = Math.max(1, Math.round(L / 1.9)); for (let i = 0; i < n; i++) { const t = (i + .5) / n - .5, X = x + S0(yaw) * t * L, Z = z + C0(yaw) * t * L; k.ball(1.25, .95 + r() * .25, 1.25, X, -.25, Z, '#f6fafd', { seg: 12, half: 1, hit: 0 }); } S.box(x, .45, z, .9, 1.7, L, 'rail', yaw); }; put(o.x0 - W - .7, o.z0 + H / 2, H + 1, 0); put(o.x0 + W + .7, o.z0 + H / 2, H + 1, 0); for (const [gx, z] of [[o.sx, o.z0 - .7], [o.ex, o.z1 + .7]]) { const a = o.x0 - W - .7, b = o.x0 + W + .7, g0 = gx - c / 2 - .1, g1 = gx + c / 2 + .1; if (g0 - a > .3) put((a + g0) / 2, z, g0 - a, PI / 2); if (b - g1 > .3) put((b + g1) / 2, z, b - g1, PI / 2); } }, { auto: false }); S.prop(shape('flag'), o.ex + 2.1, o.z1 + 1.8, { mat: clothMat, ghost: 1 }); S.prop(shape('flagB'), o.ex - 2.1, o.z1 + 1.8, { mat: clothMat, ghost: 1 }); }
+        S.build(k => { const W = o.w * c / 2, H = o.h * c, put = (x, z, L, yaw) => { const n = Math.max(1, Math.round(L / 1.9)), R = Math.min(1.25, L / 2 + .3); for (let i = 0; i < n; i++) { const t = (i + .5) / n - .5, X = x + S0(yaw) * t * L, Z = z + C0(yaw) * t * L; k.ball(R, .95 + r() * .25, R, X, -.25, Z, '#f6fafd', { seg: 12, half: 1, hit: 0 }); } S.box(x, .45, z, 1.4, 1.7, L + .3, 'rail', yaw); }; put(o.x0 - W - .7, o.z0 + H / 2, H + 1, 0); put(o.x0 + W + .7, o.z0 + H / 2, H + 1, 0); for (const [gx, z] of [[o.sx, o.z0 - .7], [o.ex, o.z1 + .7]]) { const a = o.x0 - W - .7, b = o.x0 + W + .7, g0 = gx - c / 2 - .1, g1 = gx + c / 2 + .1; if (g0 - a > .3) put((a + g0) / 2, z, g0 - a, PI / 2); if (b - g1 > .3) put((b + g1) / 2, z, b - g1, PI / 2); } }, { auto: false }); S.prop(shape('flag'), o.ex + 2.1, o.z1 + 1.8, { mat: clothMat, ghost: 1 }); S.prop(shape('flagB'), o.ex - 2.1, o.z1 + 1.8, { mat: clothMat, ghost: 1 }); }
       const n = 20; for (let i = 0; i < n; i++) { const z = -44 + i * (S.exitZ + 60) / n, s = i % 2 ? 1 : -1; let x = S.midX + s * 10; while (S.nearRoom(x, z) < 8) x += s * 2; r() < .6 ? wave(S, i % 3, x + s * 3, z, -s * PI / 2 + (r() - .5) * .4, .8 + r() * .4) : S.prop(shape('berg'), x, z, { mat: iceMat, s: 2 + r() * 2, yaw: r() * 6, ghost: 1 }); } const e = S.rooms.at(-1); S.prop(shape('igloo'), e.ex - 3.4, e.z1 + 12, { yaw: PI - .5 }); wave(S, 2, e.ex, e.z1 + 40, PI, 2.4, 6); S.prop(shape('lampost'), e.ex + 2.6, e.z1 + 9, { tag: 'rail', yaw: 1 }); captain(S, e.ex + 1, e.z1 + 11, PI);
       S.talker('cap', { name: 'Captain Pok', x: e.ex + 1, z: e.z1 + 11, eye: 1.9, size: 1.2, r: 3.4 }, () => ['Took you long enough.']);
     },
@@ -96,7 +98,7 @@ export const MAPS = {
   },
   // 47: she was sailing when the wave stopped
   ship: {
-    ground(S) { S.field(230, 360, (x, z) => { const r = hyp(x, z - 6), k = smooth(36, 52, r); return ripple(x, z) * .7 * (1 - k) + 1.4 * smooth(14, 4, hyp(x * 1.6, z - 6)) + k * (4 + dune(x, z)) + smooth(56, 104, r) * 15; }, { mask: (x, z) => [smooth(-.05, .2, N.fbm(x * .05 + 2, z * .05, 3)), 0, 0, 0] }); this.bound = (S, P, V) => { const x = P.x, z = P.z - 6, r = hyp(x, z); if (r > 40) { P.x = x * 40 / r; P.z = 6 + z * 40 / r; } }; },
+    ground(S) { const B = CAUGHT.map(w => waveBack(...w)); S.field(230, 420, (x, z) => { const r = hyp(x, z - 6), k = smooth(36, 52, r), y = ripple(x, z) * .7 * (1 - k) + 1.4 * smooth(14, 4, hyp(x * 1.6, z - 6)) + k * (4 + dune(x, z)) + smooth(56, 104, r) * 15; return Math.max(y, B[0](x, z), B[1](x, z), B[2](x, z)); }, { mask: (x, z) => [smooth(-.05, .2, N.fbm(x * .05 + 2, z * .05, 3)), 0, 0, 0] }); this.bound = (S, P, V) => { const x = P.x, z = P.z - 6, r = hyp(x, z); if (r > 40) { P.x = x * 40 / r; P.z = 6 + z * 40 / r; } }; },
     lay(S) {
       const r = rng(21); around(S, 56, 15, 23); const B = 1.4, cols = ['#6d4f3a', '#7f6048', '#583f30'], W = 5.0, L = 32; S.tag = 'dock';
       const d = new Duo(77, S.solids); d.s.auto = d.c.auto = false; const wood = '#8a6a4c', dk = 7.0, tag = 'dock';
@@ -115,7 +117,7 @@ export const MAPS = {
         for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -13 + r() * 25; K.cone(.10 + r() * .12, .8 + r() * 2.2, s * (4.7 - r() * .3), -.4 - r() * .8, z, '#d8f4ff', { rx: PI, seg: 6 }); } for (const s of [-1, 1]) K.ball(.55, .28, 12.5, s * 4.9, .95, -2, '#ffffff', { seg: 20, half: 1 }); K.ball(3.5, .14, 2.8, 0, 2.70, -12.2, '#ffffff', { seg: 20, half: 1 });
       }, 1, -.06, 0); for (const [k, m] of [[d.s, solidMat], [d.c, clothMat]]) { const q = new THREE.Mesh(k.build(), m); q.castShadow = q.receiveShadow = true; S.root.add(q); }
       // the wave that caught her
-      for (const s of [-1, 1]) wave(S, 0, s * 6.5, 2, s * PI / 2, .72, .8); wave(S, 2, 0, 33, PI, .8, 1); S.box(0, 2.6, 6, 7.4, 6.4, 24, 'wreck'); for (let i = 0; i < 18; i++) { const a = r() * TAU, D = 27 + r() * 10, x = S0(a) * D, z = 6 + C0(a) * D; if (hyp(x + 13, z + 23) > 11) spikes(S, x, z, r); }
+      for (const w of CAUGHT) { S.prop(shape('wave' + w[0]), w[1], w[2], { yaw: w[3], s: w[4], y: w[5], mat: iceMat, ghost: 1 }); waveWall(S, ...w); } S.box(0, 2.6, 5, 7.4, 6.4, 30, 'wreck'); for (let i = 0; i < 18; i++) { const a = r() * TAU, D = 27 + r() * 10, x = S0(a) * D, z = 6 + C0(a) * D; if (hyp(x + 13, z + 23) > 11) spikes(S, x, z, r); }
       // stones to climb by
       const t = z => dk + .55 + (z - 6) * .06; S.stone(-7.5, 11.2, -4, [-2.6, 7.7, 1]); S.stone(4.4, 18.6, 3.5, [3.0, 16.6, 7.5]); S.stone(-3.6, 25.8, 4.3, [-2.2, 23.8, 7.1]); S.stone(3.2, 21.6, -3.6, [0, 19.5, -.9]); S.stone(.2, 32.4, 3.4, [0, 29.95, 6.3]);
     },

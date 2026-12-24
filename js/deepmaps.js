@@ -70,7 +70,7 @@ export const MAPS4 = {
   // melted rock, and stones that float on it
   hot: {
     PTS: [[0, -58], [0, -40], [9, -22], [-3, -2], [7, 20], [-1, 42], [0, 60]],
-    shape: () => ({ at: [0, -60, 0], seed: 41, ...net([[0, -59, 6.5, 1.3, 9], [0, -40, 7, -3.4, 13], [9, -22, 7.5, -3.4, 14], [-3, -2, 9, -3.4, 16], [7, 20, 8, -3.4, 14], [-1, 42, 7.5, -3.4, 14], [0, 61, 6.5, 1.3, 9]], [[0, 1, 5], [1, 2, 6], [2, 3, 6], [3, 4, 6], [4, 5, 6], [5, 6, 5]], { bump: .2 }) }),
+    shape: () => ({ at: [0, -60, 0], seed: 41, ...net([[0, -59, 6.5, 1.3, 9], [0, -40, 7, -3.4, 13], [9, -22, 7.5, -3.4, 14], [-3, -2, 9, -3.4, 16], [7, 20, 8, -3.4, 14], [-1, 42, 7.5, -3.4, 14], [0, 61, 6.5, 1.3, 9]], [[0, 1, 5], [1, 2, 6], [2, 3, 6], [3, 4, 6], [4, 5, 6], [5, 6, 5]], { bump: .2, th: 10.5 }) }),
     lay(S, C, K) {
       S.lava = 0; for (let i = 0; i < this.PTS.length - 1; i++) { const [a, b] = this.PTS[i], [c, d] = this.PTS[i + 1]; for (let k = 0; k < 5; k++) { const u = (k + .5) / 5; K.light(lerp(a, c, u) + (k % 2 ? 4 : -4), .6, lerp(b, d, u), '#ff6a2a', 3.4, 19); } } dress(S, K, { c: 22, m: 0, t: 60, pal: ['amber', 'red', 'amber', 'violet'], keep: (x, z) => S.shapeO.floor(x, z) > .3 }); const L = C.stones; S.sl = L.map(([x, z, k, o]) => { if (k === 'f') { S.flame(x, z, 0, o); return null; } return S.slab4(x, z, { ...(k === 'k' ? { k: 1 } : k === 'd' ? { d: 2.6 } : k === 'z' ? { dz: 2.4 } : {}), ...o }); }).filter(Boolean); S.path4 = L.filter(q => q[2] !== 'f').map(([x, z, k]) => [x, z, k]); S.spot = () => { for (let i = S.far1 ?? -1; i >= 0; i--) if (!S.path4[i][2]) return { x: S.path4[i][0], y: .62, z: S.path4[i][1], yaw: 0 }; return { x: 0, y: S.ground.at(0, -58), z: -58, yaw: 0 }; };
     },

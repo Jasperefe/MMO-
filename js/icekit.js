@@ -1,7 +1,7 @@
 // The frozen sea: ice you can look into, snow that sparkles, and everything that stands on it.
 import * as THREE from 'three';
 import { U, patch, look } from './gfx.js';
-import { model } from './kit.js';
+import { model, firm } from './kit.js';
 import { hull, lamp, barrel, crate, PAL } from './props.js';
 import { rock, SHAPES as SURFSHAPES } from './surfkit.js';
 import { TAU, rng, lerp, clamp, smooth } from './core.js';
@@ -34,10 +34,16 @@ export const iceMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }
 // ---- shapes ----
 const crystal = (k, x, y, z, r, h, rx, rz, ry = 0, c0 = '#8fd8ee', c1 = '#eafcff') => k.at(x, y, z, ry, k => { k.add(new THREE.CylinderGeometry(r * .72, r, h * .72, 6, 1).translate(0, h * .36, 0), (X, Y) => C(c0).lerp(C(c1), clamp(Y / h)), { j: .05 }); k.add(new THREE.ConeGeometry(r * .72, h * .28, 6, 1).translate(0, h * .86, 0), c1, { j: .03 }); }, 1, rx, rz);
 // waves that froze as they broke: `L` long, `R` high
-const wall = (k, L, R, top = 3.6, n = 26, sd = 1) => { const r = rng(sd), W = Array.from({ length: 5 }, () => [r() * .5 + .12, r() * TAU]); const at = (u, v) => { const x = (u - .5) * L, e = Math.pow(Math.sin(clamp(u * 1.02 - .01) * PI), .55), n1 = W.reduce((a, [f, p]) => a + Math.sin(x * f + p), 0) * .06, m = lerp(1.5, top, smooth(.05, .5, e)) * (1 + n1), ph = v * m, q = R * lerp(.25, 1, e) * (1 + n1 * .5); return ph < PI ? [x, q * (1 - Math.cos(ph)), -q * Math.sin(ph)] : [x, q * (2 - Math.pow((ph - PI) / 1.745, 2) * 1.75), 1.1 * q * (ph - PI) / 1.745]; };
+const curl = (L, R, top, r) => { const W = Array.from({ length: 5 }, () => [r() * .5 + .12, r() * TAU]), F = u => { const x = (u - .5) * L, e = Math.pow(Math.sin(clamp(u * 1.02 - .01) * PI), .55), n1 = W.reduce((a, [f, p]) => a + Math.sin(x * f + p), 0) * .06; return [x, lerp(1.5, top, smooth(.05, .5, e)) * (1 + n1), R * lerp(.25, 1, e) * (1 + n1 * .5)]; };
+  const at = (u, v) => { const [x, m, q] = F(u), ph = v * m; return ph < PI ? [x, q * (1 - Math.cos(ph)), -q * Math.sin(ph)] : [x, q * (2 - Math.pow((ph - PI) / 1.745, 2) * 1.75), 1.1 * q * (ph - PI) / 1.745]; }; at.F = F; return at; };
+const wall = (k, L, R, top = 3.6, n = 26, sd = 1) => { const r = rng(sd), at = curl(L, R, top, r);
   k.surf((u, v) => at(u, v), n, 26, (x, y, z, u, v) => { const s = Math.sin(u * L * 2.1 + Math.sin(v * 9) * 1.4) * .5 + .5; return C('#1f86a8').lerp(C('#a9f0f2'), clamp(v * .95)).lerp(C('#f6fdff'), smooth(.80, .98, v) * .9 + smooth(.86, 1, s) * .55); }, { j: 0 }); k.surf((u, v) => { const a = at(u, Math.min(.62, 2 / top)), d = v * R * 5; return [a[0], a[1] * (1 - smooth(0, 1, v)) - .02, a[2] - d]; }, n, 8, '#eef8fd', { j: 0 });
   // icicles off the lip
   for (let i = 0; i < L * 1.1; i++) { const u = .12 + r() * .76, p = at(u, 1); k.cone(.06 + r() * .10, .7 + r() * 1.9, p[0], p[1] + .1, p[2], '#dff8ff', { rx: PI, seg: 5 }); } };
+const WAVES = [[34, 7, 3.7, 34, 3], [24, 5, 3.2, 26, 8], [46, 9, 4.1, 44, 14]];
+// For a frozen wave people can reach: the height of its long back at a place, and boxes for the curl in front
+export const waveBack = (k, x, z, yaw, s, y) => { const [L, R, top, , sd] = WAVES[k], at = curl(L, R, top, rng(sd)), c = Math.cos(yaw), q = Math.sin(yaw), v0 = Math.min(.62, 2 / top); return (X, Z) => { const dx = X - x, dz = Z - z, u = (dx * c - dz * q) / s / L + .5, lz = (dx * q + dz * c) / s; if (u < 0 || u > 1 || lz > -at.F(u)[2] * 1.2) return -1e9; const a = at(u, v0), d = (a[2] - lz) / (R * 5); return d > 1 ? -1e9 : a[1] * (1 - smooth(0, 1, d)) * s + y + .04; }; };
+export const waveWall = (S, k, x, z, yaw, s, y, tag = 'iceblock') => { const [L, R, top, , sd] = WAVES[k], F = curl(L, R, top, rng(sd)).F, n = Math.round(L / 3), c = Math.cos(yaw), q = Math.sin(yaw); for (let i = 0; i < n; i++) { const [lx, m, r] = F((i + .5) / n), w = L / n * s + .1, put = (z0, z1, h) => { const lz = (z0 + z1) / 2 * r * s; S.box(x + lx * s * c + lz * q, y + h * r * s / 2 - .5, z - lx * s * q + lz * c, w, h * r * s + 1, (z1 - z0) * r * s, tag, yaw); }; m > 3 ? (put(-1.25, 1.08, 1.45), put(-.75, .7, 1.97)) : put(-1.25, -.3, 1 - Math.cos(m)); } };
 export const PUFF = { body: '#1d2733', belly: '#ffffff', beak: '#ff8a2a' };
 export const SHAPES = {
   spikes0: k => { const r = rng(4); crystal(k, 0, -.3, 0, .55, 3.4, .05, .06); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(); crystal(k, Math.cos(a) * .55, -.3, Math.sin(a) * .55, .28 + r() * .15, 1.2 + r() * 1.5, Math.sin(a) * .5, -Math.cos(a) * .5, a); } },
@@ -46,7 +52,7 @@ export const SHAPES = {
   snowman: k => { k.ball(.62, .56, .62, 0, .42, 0, '#f6fafd', { seg: 18 }); k.ball(.44, .42, .44, 0, 1.18, 0, '#f6fafd', { seg: 16 }); k.ball(.31, .30, .31, 0, 1.78, 0, '#f6fafd', { seg: 16 }); k.cone(.055, .36, 0, 1.76, .28, '#ff8a2a', { rx: PI / 2, seg: 8 }); for (const s of [-1, 1]) { k.ball(.038, .038, .038, s * .11, 1.86, .275, '#1d2733', { seg: 6 }); k.tube([[s * .36, 1.25, 0], [s * .75, 1.5, .05], [s * 1.02, 1.72, .02]], .028, '#5d4636', { seg: 6, sides: 5 }); } for (let i = 0; i < 3; i++) k.ball(.04, .04, .04, 0, 1.0 + i * .16, .42 - i * .01, '#1d2733', { seg: 6 }); k.torus(.30, .085, 0, 1.52, 0, '#e8604c', { rx: PI / 2, seg: 18 }); k.box(.15, .42, .05, .16, 1.08, .36, '#e8604c', { rz: -.12 }); k.cyl(.19, .20, .30, 0, 2.02, 0, '#2d3a4c', { seg: 14 }); k.cyl(.33, .33, .035, 0, 2.02, 0, '#2d3a4c', { seg: 16 }); },
   igloo: k => { k.ball(2.2, 1.75, 2.2, 0, 0, 0, '#f0f7fc', { seg: 26, half: 1 }); for (let j = 1; j < 5; j++) k.torus(2.2 * Math.cos(j * .32) + .01, .03, 0, 1.75 * Math.sin(j * .32), 0, '#c3dceb', { rx: PI / 2, seg: 34, sides: 4 }); k.at(0, 0, 2.1, 0, k => { k.add(new THREE.CylinderGeometry(.86, .86, 1.3, 18, 1, true, PI / 2, PI), '#e6f1f8', {}, new THREE.Matrix4().makeRotationX(PI / 2)); k.torus(.86, .13, 0, 0, .62, '#ffffff', { arc: PI, seg: 18 }); k.add(new THREE.CircleGeometry(.80, 20, 0, PI), '#ffcf86', { glow: 1.1 }, new THREE.Matrix4().makeTranslation(0, 0, .1)); }); },
   berg: k => { rock(k, 71, 1.5, ['#4fa8c4', '#bfeaf2', '#f7fcff']); k.at(.9, -.5, .3, 1, k => rock(k, 72, 1.2, ['#4fa8c4', '#bfeaf2', '#f7fcff']), .55); k.at(-.8, -.5, -.5, 2, k => rock(k, 73, 1.7, ['#4fa8c4', '#bfeaf2', '#f7fcff']), .5); },
-  wave0: k => wall(k, 34, 7, 3.7, 34, 3), wave1: k => wall(k, 24, 5, 3.2, 26, 8), wave2: k => wall(k, 46, 9, 4.1, 44, 14),
+  wave0: k => wall(k, ...WAVES[0]), wave1: k => wall(k, ...WAVES[1]), wave2: k => wall(k, ...WAVES[2]),
   block: k => { k.box(1.7, 1.5, 1.7, 0, 0, 0, (x, y) => C('#7fd0e6').lerp(C('#e6fbff'), clamp(y / 1.5 + .4)), { b: .12 }); },
   cap: k => { k.box(1.86, .20, 1.86, 0, 0, 0, '#ffffff', { b: .09, hit: 0 }); for (const [x, z] of [[-.93, .3], [.93, -.4], [.2, .93], [-.4, -.93]]) k.ball(.30, .16, .30, x * .95, .02, z * .95, '#ffffff', { seg: 10, hit: 0 }); },
   chunk: k => { k.box(.62, .5, .55, 0, 0, 0, '#c5f0f8', { b: .06, c: 1 }); },
@@ -61,7 +67,9 @@ export const SHAPES = {
 };
 // a puffin that slides on its belly
 export const puffin = k => { k.ball(.27, .33, .25, 0, .34, 0, (x, y, z) => (z > .06 && Math.abs(x) < .19 && y < .22 ? PUFF.belly : PUFF.body), { seg: 20, j: 0 }); k.ball(.20, .19, .19, 0, .74, .03, (x, y, z) => (z > .05 && y < .08 ? PUFF.belly : PUFF.body), { seg: 18, j: 0 }); k.at(0, .72, .20, 0, k => { k.ball(.055, .085, .15, 0, 0, .04, (x, y, z) => (z > .05 ? '#ffb23e' : PUFF.beak), { seg: 12, j: 0 }); }); for (const s of [-1, 1]) { k.ball(.040, .045, .03, s * .125, .80, .155, '#fff', { seg: 10 }); k.ball(.024, .028, .02, s * .130, .80, .178, '#10161d', { seg: 8 }); k.ball(.07, .22, .13, s * .27, .36, -.02, PUFF.body, { seg: 12, rz: s * .25 }); k.ball(.085, .03, .12, s * .11, .025, .08, PUFF.beak, { seg: 10 }); } k.ball(.10, .06, .14, 0, .14, -.24, PUFF.body, { seg: 10, rx: .4 }); };
-const made = {}; const mk = (k, f, s = 5) => (made[k] ||= (() => { const g = model(f, s); g.userData.shared = 1; return g; })());
+const made = {}; const mk = (k, f, s = 5) => (made[k] ||= (() => { const g = firm(model(q => { q.auto = true; f(q); }, s), !SOFT.has(k)); g.userData.shared = 1; return g; })());
+// flags, waves and small bits: nothing to bump into
+const SOFT = new Set(['wave0', 'wave1', 'wave2', 'chunk', 'cap', 'ramp', 'bridge', 'finish']);
 export const shape = k => mk(k, SHAPES[k] || SURFSHAPES[k]);
 export const puffinShape = () => mk('puffin', puffin);
 // northern lights: three curtains of light hanging in the sky

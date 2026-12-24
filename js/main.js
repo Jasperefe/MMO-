@@ -57,11 +57,17 @@ class Game {
   saveOpt() { store.set(OPT, this.opt); }
   persist() { this.dirty = true; }
   flush() { if (!this.dirty || this.mode === 'title') return; this.dirty = false; this.save.at = Date.now(); store.set(KEY, this.save); this.cloud?.(this.save); }
+  // The device took the graphics away (another app wanted them, or the phone slept). Save, say so, and load again: the start screen carries on at the same level.
+  gone() {
+    if (this.lost) return; this.lost = true; this.dirty = true; this.flush(); this.wait('lost', true); let n = 0; try { const [k, at] = JSON.parse(sessionStorage.getItem('wsts-lost') || '[0,0]'); n = Date.now() - at < 180e3 ? k + 1 : 1; sessionStorage.setItem('wsts-lost', JSON.stringify([n, Date.now()])); } catch { n = 9; }
+    if (n > 2) return this.panel('The picture is gone', 'Your device needs its graphics for something else. Close other apps or tabs, then start again.'); this.panel('The picture is gone for a moment', 'Your device needed its graphics for something else. The game is loading again.', true); const go = () => { if (!document.hidden) setTimeout(() => location.reload(), 1400); else document.addEventListener('visibilitychange', go, { once: true }); }; go();
+  }
+  panel(a, b, quiet) { const L = document.getElementById('lost'), [h, t, k] = L.children; h.textContent = a; t.textContent = b; k.hidden = !!quiet; k.onclick = () => location.reload(); L.hidden = false; if (!quiet) k.focus(); }
   wipe() { this.dirty = false; store.del(KEY); store.set(KEY + '-wiped', Date.now()); this.cloud?.(null); this.save = fresh(); this.dirty = false; location.reload(); }
 
   async boot(bar) {
     const tick = (v, t) => { bar(v, t); return new Promise(r => setTimeout(r, 0)); }; const coarse = matchMedia('(pointer: coarse)').matches; const cast = loadCast(); cast.catch(() => { }); this.coarse = coarse; delete this.opt.rung; this.pace = this.newPace(); const [qn, px] = this.pace.rung, q = this.q = this.qual(qn); this.qn = qn; this.px = px;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__test }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__test }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; this.canvas.addEventListener('webglcontextlost', () => this.gone());
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .12, 2400); await tick(.04, 'Looking under the islands');
     const G = this.ground = new Ground(); let p = 0; while (p < 1) { p = G.build(48); await tick(.04 + p * .40, 'Looking under the islands'); } makeTextures(G, Math.min(8, r.capabilities.getMaxAnisotropy())); await tick(.48, 'Asking the moon. The moon says nothing');
     this.tide = new Tide(); this.sea = new Sea(this.tide, G); this.air = new Air(this.scene); this.air.sun.shadow.mapSize.set(q.shadow, q.shadow); this.solids = new Solids(); this.sky = makeSky(); this.water = makeWater(q.water); this.land = makeTerrain(G); this.scene.add(this.sky, this.water, this.land); await tick(.56, 'Checking behind the reef');
@@ -276,17 +282,17 @@ const load = $('load'), logo = document.querySelector('.logo'), back = () => cla
 const fill = v => { load.firstElementChild.textContent = Math.round(v * 100) + '%'; load.ariaValueNow = Math.round(v * 100); logo.style.setProperty('--sea', 1 + (back() - 1) * v); }, bar = (v, t) => { goal = v; shown = Math.max(shown, v); fill(shown); if (t) load.lastElementChild.textContent = t; };
 const creep = setInterval(() => { if (shown < Math.min(.99, goal + .07)) fill(shown += .004); }, 160); // something always moves, also while a slow line brings the villagers
 const oops = m => { clearInterval(creep); load.hidden = false; load.classList.add('bad'); load.lastElementChild.textContent = m; $('start').hidden = true; };
-let started = false;
+let started = false, back1 = false; try { const [n, at] = JSON.parse(sessionStorage.getItem('wsts-lost') || '[0,0]'); back1 = n > 0 && Date.now() - at < 60e3; } catch { }
 // when a new version of the page arrives, keep what has been played so far
 try { window.claude?.hot?.snapshot?.(() => { if (started) { g.dirty = true; g.flush(); } return { save: g.save }; }); } catch { }
 try {
   await g.boot(bar); clearInterval(creep); load.hidden = true; $('start').hidden = false; $('title').classList.add('live'); for (const [id, ic, t] of [['lvls', 'levels', 'Levels'], ['free', 'compass', 'Explore'], ['opts', 'cog', 'Options']]) $(id).append(icon(ic, 24), t);
-  const L = g.levels, label = () => { const n = L.top, end = n > L.total; $('play').lastChild.textContent = !g.had ? '' : end ? 'Moon Trials' : `Level ${n}: ${L.def(n).name}`; $('lvls').hidden = !g.had; $('free').hidden = n < 4; const k = Math.floor(back() * 100); $('tag').textContent = k >= 100 ? 'All of it is back. For now.' : k ? `${k}% of the sea is back.` : 'It was here yesterday.'; logo.style.setProperty('--sea', back()); }; label(); g.relabel = label;
+  const L = g.levels, label = () => { const n = L.top, end = n > L.total; $('play').lastChild.textContent = !g.had ? '' : end ? 'Moon Trials' : `Level ${n}: ${L.def(n).name}`; $('lvls').hidden = !g.had; $('free').hidden = n < 4; const k = Math.floor(back() * 100); $('tag').textContent = back1 ? 'The picture is back. Carry on where you were.' : k >= 100 ? 'All of it is back. For now.' : k ? `${k}% of the sea is back.` : 'It was here yesterday.'; logo.style.setProperty('--sea', back()); }; label(); g.relabel = label;
   $('play').onclick = () => g.play(L.now); $('lvls').onclick = () => { g.audio.start(); g.ui.levels(); }; $('free').onclick = () => g.play(0); $('opts').onclick = () => { g.audio.start(); g.ui.menu(); };
   // Played sideways: upright, a phone is asked to turn and the game waits
   const up = matchMedia('(orientation: portrait) and (pointer: coarse)'), hand = () => { const v = up.matches && Math.min(innerWidth, innerHeight) < 700; $('turn').hidden = !v; g.wait('upright', v); }; up.addEventListener('change', hand); addEventListener('resize', hand); hand(); try { screen.orientation?.lock?.('landscape').catch(() => { }); } catch { }
   if (location.hash === '#stats') (await import('./stats.js')).stats(g);
-  if (!window.__test) { const loop = t => { requestAnimationFrame(loop); g.frame(t); }; requestAnimationFrame(loop); }
+  if (!window.__test) { let bad = 0; const loop = t => { requestAnimationFrame(loop); try { g.frame(t); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad === 45) { g.dirty = true; g.flush(); g.wait('lost', true); g.panel('Something got stuck', 'Start again and carry on at the same level.'); } } }; requestAnimationFrame(loop); }
   window.__ready = true;
 } catch (e) { console.error(e); oops(/webgl/i.test(e.message || '') ? 'This browser or device could not start 3D graphics. Try another browser, or turn on hardware acceleration.' : 'Something went wrong while loading. Reload the page to try again.'); window.__err = e.stack || String(e); }
 

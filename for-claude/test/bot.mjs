@@ -1,0 +1,11 @@
+import { open } from './play.mjs';
+export async function bot(o) {
+  const t = await open(o), B = { ...t }; B.P = () => t.ev(() => { const g = wsts, p = g.player; return `${g.mode} ${p.mount ? p.mount.kind : p.state} (${p.pos.toArray().map(v => v.toFixed(1))}) v=${Math.hypot(p.vel.x, p.vel.z).toFixed(1)} step=${g.save.step} ${g.tide.name}:${g.tide.t.toFixed(0)} goal="${g.ui.shown.gt}" hp=${p.hp} bag=${g.save.bag | 0} bank=${g.save.bank | 0} foes=${g.foes.length}`; });
+  B.key = (k, on) => t.ev(([k, on]) => { const I = wsts.input; on ? I.keys.add(k) : I.keys.delete(k); }, [k, on]); B.press = a => t.ev(a => { wsts.input.press(a); }, a); B.rel = a => t.ev(a => wsts.input.release(a), a); B.tap = async (a, w = .1) => { await B.press(a); await t.run(w); await B.rel(a); };
+  B.face = (x, z, pitch) => t.ev(([x, z, pi]) => { const g = wsts, p = g.player.pos; g.rig.yaw = Math.atan2(x - p.x, z - p.z); if (pi != null) g.rig.pitch = pi; g.input.lastLook = performance.now(); }, [x, z, pitch]);
+  B.talk = async () => { for (let i = 0; i < 60; i++) { const d = await t.ev(() => { const u = wsts.ui; if (!u.dlg) return false; if (u.dlg.ch) return 'ch'; u.dlg.next(); return true; }); if (!d || d === 'ch') return d; } }; B.choose = i => t.ev(i => document.querySelectorAll('#dialog .ch')[i].click(), i);
+  B.go = async (x, z, max = 40, r = 1.6) => { await B.key('KeyW', true); let d = 1e9, i = 0; for (; i < max * 5; i++) { await B.face(x, z); await t.run(.2); d = await t.ev(([x, z]) => { const p = wsts.player.pos; return Math.hypot(p.x - x, p.z - z); }, [x, z]); if (d < r) break; } await B.key('KeyW', false); await t.run(.35); return `${(i / 5).toFixed(1)}s, ${d.toFixed(1)}m off`; };
+  B.start = async () => { await t.ev(() => document.getElementById('play').click()); await t.p.waitForTimeout(600); await t.run(.5); if (await t.wake()) await t.run(.3); }; B.wait = ms => t.p.waitForTimeout(ms);
+  B.done = async () => { console.log(t.errs.length ? 'ERRORS ' + t.errs.slice(0, 5).join('\n') : 'no errors'); await t.close(); }; return B;
+}
+export const at = (step, extra = {}) => ({ v: 1, step, bag: 0, bank: 200, total: 300, tides: 2, flags: { hook: true, whistle: true, build: step >= 5 }, lit: ['lantern'], ...extra });

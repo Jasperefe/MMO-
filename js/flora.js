@@ -147,7 +147,7 @@ export class Flora {
     T('lantern', palms, 26, 4, land(1.0, 2.9), trunk); T('drum', palms, 18, 4, land(1.0, 3.0), trunk); T('cay', palms.slice(0, 1), 3, 6, (h, s, x, z) => h > .8 && Math.hypot(x - 94, z - 166) > 10.5, trunk); T('glass', palms, 7, 6, land(.9, 2.2), trunk);
     const pA = ['#cf5f42', '#ffb873', '#c8623f'], pG = ['#4d8f45', '#b4d466', '#4c8a42'];
     T('lantern', [two(puff, 4, ...pA, '#ffe6b8'), two(puff, 5, ...pG, null), two(puff, 6, '#e08a4a', '#ffdb8c', '#d27f43', null), two(puff, 7, ...pG, '#fff')], 40, 5.4, land(3.0), trunk);
-    T('drum', [two(jungle, 8), two(jungle, 9), two(jungle, 10)], 30, 5.6, land(3), { ...trunk, solid: .55 });
+    T('drum', [two(jungle, 8), two(jungle, 9), two(jungle, 10)], 30, 5.6, land(3), { ...trunk, solid: .95 });
     T('ember', [two(dragon, 11), two(dragon, 12)], 34, 3.6, land(1.6, 99, .86), trunk);
     T('wind', [two(pine, 13), two(pine, 14), two(pine, 15)], 46, 3.4, land(1.8, 99, .84), { ...trunk, yaw: .5 });
     T('glass', [two(glass, 16, '#cfc6ff', '#7ff0e6'), two(glass, 17, '#ffd9e2', '#ff9fc0'), two(glass, 18, '#d6f3ff', '#ffe08a'), two(glass, 19, '#bfe9e2', '#8affc1')], 58, 4.0, land(1.7), { ...trunk, mat: wildMat, solid: .4 });
@@ -177,7 +177,7 @@ export class Flora {
       const k = r.range(...(o.s || [1, 1])), ya = o.yaw != null ? o.yaw + r.range(-.35, .35) : r() * TAU; e.set(r.range(-.05, .05), ya, r.range(-.05, .05)); q.setFromEuler(e); if (o.lean) q.premultiply(LQ.setFromUnitVectors(UP, this.g.normal(x, z, LN))); M.compose(p.set(x, y - (o.sink || 0) * k, z), q, s.set(k, k * r.range(.92, 1.1), k)); const bare = y < -3 && (onPitch(x, z, 1.5 + k) || (o.dome || geo.userData.hits) && laneD(x, z) < 5 + k * (o.dome ? 1 : 2)) || Math.hypot(x + 35.2, z - 172.6) < 1.4; /* the pitch, the race course and Tansy's feet stay clear */ if (bare) M.scale(s.setScalar(0)); m.setMatrixAt(i, M);
       if (o.tint) m.setColorAt(i, c.set(r.pick(o.tint)));
       if (bare) return; if (o.solid) this.sol.cyl(new THREE.Matrix4().makeTranslation(x, y + 2, z), o.solid * k, 5, 'tree');
-      if (o.dome) this.sol.rock(x, y - (o.sink || 0) * k, z, geo.userData.wide.map(v => v * k * .97), geo.userData.tall * M.elements[5], ya, 'rock');
+      if (o.dome) this.sol.odd(geo, M, 'rock');
       if (geo.userData.hits && i < shown) for (const [t, a, b, c1, d, e1] of geo.userData.hits) { const tag = t === 'dome' || t === 'box' ? e1 : t === 'bar' ? d : c1; if (t === 'bar') this.sol.bar(a.clone().applyMatrix4(M), b.clone().applyMatrix4(M), c1 * k, tag); else { const W = new THREE.Matrix4().multiplyMatrices(M, a); t === 'cyl' ? this.sol.cyl(W, b, c1, d) : this.sol[t](W, b, c1, d, tag); } }
     });
     m.castShadow = !!o.cast; m.receiveShadow = true; m.computeBoundingSphere(); m.count = shown; m.userData.far = o.far || 1e9; if (pair) { m.userData.lod = pair; m.userData.tree = 1; } m.matrixAutoUpdate = false; this.scene.add(m); this.sets.push(m); return m;

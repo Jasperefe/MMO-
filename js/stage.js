@@ -45,7 +45,7 @@ export class Pool {
 }
 
 export class Stage {
-  constructor(g) { this.g = g; this.root = new THREE.Group(); this.solids = new Solids(); this.t = 0; this.vents = []; this.water = null; this.grav = 1; this.bound = null; this.old = new THREE.Group(); this.old.visible = false; }
+  constructor(g) { this.g = g; this.root = new THREE.Group(); this.solids = new Solids(); this.t = 0; this.vents = []; this.water = null; this.grav = 1; this.old = new THREE.Group(); this.old.visible = false; }
   // What stays on while the islands are away
   keep() { const g = this.g, a = g.player.av; return new Set([g.sky, g.water, g.air.sun, g.air.sun.target, g.air.hemi, g.air.fill, g.player.light, g.fx.m, g.limbs.m, g.glow.m, g.glass.m, g.hook.head, g.hook.stones, g.guide?.m, a.mesh, a.orb, a.hookG, ...a.cl.map(c => c.m), ...Object.values(g.levels.tok.m), g.levels.guide.m, ...(this.also || [])]); }
   up() {

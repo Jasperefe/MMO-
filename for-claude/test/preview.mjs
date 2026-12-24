@@ -1,0 +1,3 @@
+// The picture shown when somebody shares the link: node for-claude/test/preview.mjs out.jpg w h
+import { bot } from './bot.mjs';
+const [, , out = 'keep/preview.jpg', w = '1200', h = '630'] = process.argv; const b = await bot({ w: +w, h: +h, opt: { q: 'high' } }); await b.ev(() => { for (const i of ['start', 'load', 'share']) document.getElementById(i)?.remove(); for (let k = 0; k < 20; k++) wsts.step(1 / 30); wsts.draw(.016); wsts.step(1 / 60); wsts.draw(.016); document.querySelector('.logo').style.setProperty('--sea', .47); }); await b.p.waitForTimeout(1400); await b.p.screenshot({ path: out, type: 'jpeg', quality: 86 }); await b.done();
