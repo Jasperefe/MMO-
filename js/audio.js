@@ -77,7 +77,7 @@ export class Audio {
   gate(n) { this.pluck(69 + [0, 2, 5, 7, 9, 12][n % 6], .2); this.pluck(81 + [0, 2, 5, 7, 9, 12][n % 6], .1); } count(go) { this.tone({ f: go ? 880 : 440, v: .2, d: go ? .5 : .16, type: 'triangle' }); if (go) this.tone({ f: 1320, v: .1, d: .5, type: 'triangle' }); }
   place() { this.tone({ f: 190, f2: 120, v: .28, d: .12, type: 'triangle' }); this.noise({ f: 1100, v: .14, d: .07 }); this.pluck(74, .08); }
   click() { this.tone({ f: 720, f2: 900, v: .07, d: .05, type: 'triangle' }); } openUI() { this.noise({ f: 700, f2: 1700, v: .08, d: .12 }); this.tone({ f: 420, f2: 640, v: .06, d: .1, type: 'triangle' }); }
-  voice(k) { this.vk = k; } blip() { if (this.lim('bl', .05)) this.tone({ f: hz(58 + this.vk * 1.7 + Math.random() * 5), f2: hz(60 + this.vk * 1.7 + Math.random() * 6), v: .05, d: .055, type: 'triangle', lp: 1900 }); }
+  voice(k) { this.vk = k || 0; } blip() { if (this.lim('bl', .05)) this.tone({ f: hz(58 + (this.vk || 0) * 1.7 + Math.random() * 5), f2: hz(60 + (this.vk || 0) * 1.7 + Math.random() * 6), v: .05, d: .055, type: 'triangle', lp: 1900 }); }
   music(s) { this.song = s; }
 
   update(dt) {
