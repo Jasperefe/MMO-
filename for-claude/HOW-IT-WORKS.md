@@ -106,6 +106,7 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `mash.mjs 1 74 14` | presses everything at random for 14 s in every level and looks for crashes |
 | `tour2.mjs "5:6,27:14" 852 393` | one picture from the middle of each level (level:seconds) |
 | `art.mjs NAME 1280 720 hero2 2 '{...}' 'css'` | stages the store pictures (hero, Skitter, the moon with her eyes open) |
+| `frame.mjs 512 384` (or `1280 720 1` with room for the title) | finds a camera for `art.mjs` in which nobody is cut off. GameDistribution refuses pictures with cut-off characters or titles |
 | `ads.mjs [normal,slow,late,none,hang,splash,blocked]` | the breaks between levels with a stand-in for GameDistribution, at the address the game has there, inside another page. `REAL=path/to/the/service.js` tries their own script |
 | `reward.mjs [paid,left,dry]` | the adverts a player chooses: watched to the end, closed early, nothing to show |
 | `rescue.mjs 25 74 hit` (or `fall`, or `1 1 hit 7 endless`) | knocks you out in every level, takes the second chance and looks whether the level goes on |
