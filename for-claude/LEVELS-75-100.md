@@ -66,7 +66,7 @@ Stars: one for finishing, one for the time (`par`), one for the special wish in 
 | 76 | Knock knock | Somebody left barrels everywhere. Practise on those. | sail | 60 s |
 | 77 | The first ghost | He died of politeness. He would like you to go first. | duel | 70 s |
 | 78 | Boarders | They did not wipe their feet. They do not have feet. | on foot | 65 s |
-| 79 | X marks nothing | Five islands. Four of them are lying. | sail and on foot | 95 s |
+| 79 | X marks nothing | Five islands. Two of them are lying. | sail and on foot | 95 s |
 | 80 | The convoy | Three small boats, one big sea, and you. | sail | 90 s |
 | 81 | The dead heat | A race against people who have nothing left to lose. | race | 75 s |
 | 82 | Round and round | Whirlpools are only corners that will not stop. | sail | 60 s |
@@ -84,7 +84,7 @@ Stars: one for finishing, one for the time (`par`), one for the special wish in 
 
 **78 Boarders.** On foot on your own deck, 26 by 9 m, with a mast to hide behind and two hatches. Three waves: 3, 4 and 5 ghosts. Goal: send 12 ghosts home. Moonlight patches: two, 3 m wide, drifting at 1.2 m/s, from wave 3 on only one. Special star: get hurt once at most. The hook pulls a ghost towards you, so you can drag one into the light. Say so in the coach line.
 
-**79 X marks nothing.** Five islets in a bay 160 m wide. Goal 1: find the 3 real chests (moor, walk, dig). The lying islands hold a jack-in-the-box, a sleeping seal, a note that says "Try the other one" and a crab. Goal 2: be back at the lightship before the fog closes (75 s after the third chest, shown as the normal clock). Special star: open the box with the seal's fish in it. **The golden shell of this world** lies behind the waterfall on the north side of the furthest islet.
+**79 X marks nothing.** Five islets in a bay 160 m wide. Goal 1: find the 3 real chests (moor, walk, dig). The two lying ones hold a jack-in-the-box with a note that says "Try the other one", and a seal asleep on a box. Goal 2: be back at the lightship before the fog closes (75 s after the third chest, shown as the normal clock). Special star: open the box with the seal's fish in it. **The golden shell of this world** lies behind the waterfall on the north side of the furthest islet.
 
 **80 The convoy.** Hessa, Tor and Tansy each row a small boat over 400 m. Four ghost ships come in pairs. The boats have 3 lives each and sing when they are frightened (three voices, a chord, and the chord gets thinner when you lose one). Goal: bring them to the harbour. Special star: all three. You lose only when all three are lost.
 
@@ -220,7 +220,7 @@ Endless levels, secret levels and golden shells exist for worlds 1 to 4 (`save.s
 
 What worked so far, measured with the test robots:
 
-* A careful robot wins every level and loses 0 to 2 hearts. A clumsy robot (slow, shaky, forgets every third thing) must also win, with up to 4 of 5 hearts lost.
+* A careful robot wins every level and loses 0 to 2 hearts (the walrus of level 49 takes 2 to 5, that is the upper limit). A clumsy robot (slow, shaky, forgets every third thing) must also win, with up to 4 of 5 hearts lost.
 * `par` is about 1.6 times the time of the careful robot.
 * Every level shows its new thing **safely once** before it can hurt.
 * Three things may be difficult at the same time, never four.
