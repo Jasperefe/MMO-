@@ -6,7 +6,7 @@ const N = 72, _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE
 class Shade {
   constructor() {
     const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); this.dark = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); this.dark.setUsage(THREE.DynamicDrawUsage); g.setAttribute('dark', this.dark);
-    const m = this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, vertexShader: 'attribute float dark; varying vec2 u; varying float d; void main(){ u=uv*2.-1.; d=dark; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying float d; void main(){ float r=1.-min(dot(u,u),1.); gl_FragColor=vec4(.012,.018,.05,d*r*sqrt(r)); }' }), N);
+    const m = this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, vertexShader: 'attribute float dark; varying vec2 u; varying float d; void main(){ u=uv*2.-1.; d=dark; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying float d; void main(){ float r=1.-min(dot(u,u),1.); gl_FragColor=vec4(.012,.018,.05,d*r); }' }), N);
     m.frustumCulled = false; m.count = 0; m.renderOrder = 1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.n = 0;
   }
   begin() { this.n = 0; }
@@ -16,8 +16,8 @@ class Shade {
   // under somebody: a wide faint one below the body, and one for each foot that is down
   under(P, id, k, x, y, z, yaw, floor, near) {
     const g = floor(x, z, y + .5), h = y - g; if (!(h > -.4 && h < 11)) return; const e = .3; let sx = 0, sz = 0; if (near) { const a = floor(x + e, z, g + .5) - floor(x - e, z, g + .5), b = floor(x, z + e, g + .5) - floor(x, z - e, g + .5); if (Math.abs(a) < .75) sx = a / (2 * e); if (Math.abs(b) < .75) sz = b / (2 * e); }
-    const up = clamp(h / 11); this.put(x, g, z, yaw, (.44 + h * .035) * k, (.40 + h * .035) * k, .60 * (1 - up), sx, sz); if (h > .5) return;
-    for (const S of ['foot_l', 'foot_r']) { const f = id[S] * 3, q = id[S === 'foot_l' ? 'ball_l' : 'ball_r'] * 3, X = P.W[f], Y = P.W[f + 1], Z = P.W[f + 2], gy = g + (X - x) * sx + (Z - z) * sz, d = clamp(1 - (Y - gy - .10 * k) / .22); this.put((X + P.W[q]) / 2, gy, (Z + P.W[q + 2]) / 2, Math.atan2(P.W[q] - X, P.W[q + 2] - Z), .25 * k, .135 * k, .86 * d, sx, sz); }
+    const up = clamp(h / 11); this.put(x, g, z, yaw, (.53 + h * .04) * k, (.48 + h * .04) * k, .64 * (1 - up), sx, sz); if (h > .5) return;
+    for (const S of ['foot_l', 'foot_r']) { const f = id[S] * 3, q = id[S === 'foot_l' ? 'ball_l' : 'ball_r'] * 3, X = P.W[f], Y = P.W[f + 1], Z = P.W[f + 2], gy = g + (X - x) * sx + (Z - z) * sz, d = clamp(1 - (Y - gy - .10 * k) / .22); this.put((X + P.W[q]) / 2, gy, (Z + P.W[q + 2]) / 2, Math.atan2(P.W[q] - X, P.W[q + 2] - Z), .36 * k, .195 * k, .92 * d, sx, sz); }
   }
 }
 export const shade = new Shade();

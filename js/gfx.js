@@ -202,7 +202,7 @@ export function mixLook(o, a, b, t) { blend(o, a, b, t); (o.fill ||= new THREE.C
 export class Air {
   constructor(scene) {
     this.sun = new THREE.DirectionalLight('#fff', 3); this.hemi = new THREE.HemisphereLight('#fff', '#fff', 1); this.fill = new THREE.DirectionalLight('#ffb48c', 0);
-    this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -.0003; s.normalBias = .05;
+    this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -.0002; s.normalBias = .05;
     this.span(46); scene.add(this.sun, this.sun.target, this.hemi, this.fill); this.expo = 1; this.sat = 1;
   }
   span(r) { const c = this.sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 260; c.updateProjectionMatrix(); this.r = r; }

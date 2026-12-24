@@ -8,7 +8,7 @@ const hyp = (x, y, z = 0, w = 0) => Math.sqrt(x * x + y * y + z * z + w * w);
 const TY = { i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array };
 export let C = null; // the unpacked file
 export async function loadCast(url = './cast.json') {
-  const r = await fetch(url); if (!r.ok) throw new Error('cast.json ' + r.status); const H = await r.json(), got = {};
+  let H, n = 3; const got = {}; while (!H) try { const r = await fetch(url); if (!r.ok) throw new Error('cast.json ' + r.status); H = await r.json(); } catch (e) { if (!--n) throw e; await new Promise(r => setTimeout(r, 1500)); }
   const bytes = t => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t); const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u; };
   C = { ...H, get: k => { if (!got[k]) { const [t, d] = H.arrays[k]; got[k] = new TY[t](bytes(d).buffer); H.arrays[k] = null; } return got[k]; } }; C.id = Object.fromEntries(H.bones.map(([k], i) => [k, i])); C.par = Int16Array.from(H.bones, q => q[1]); return C;
 }

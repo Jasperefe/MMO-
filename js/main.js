@@ -283,7 +283,7 @@ class Game {
 const _d = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0), _f = new THREE.Vector3();
 
 // ---- start ----
-const $ = id => document.getElementById(id), g = new Game($('c')); window.wsts = g;
+const $ = id => document.getElementById(id), g = new Game($('c')); window.wsts = g; try { sessionStorage.removeItem('wsts-load'); } catch { /* the page keeps count of failed tries there */ }
 // How to play, in one line, to read while the game loads
 $('title').classList.toggle('had', g.had); $('keys').append(...(matchMedia('(pointer: coarse)').matches ? [['Left thumb', 'move'], ['Right thumb', 'look'], ['Buttons', 'jump and more']] : [['W A S D', 'move'], ['Mouse', 'look'], ['Space', 'jump']]).map(([k, t]) => { const s = document.createElement('span'), b = document.createElement('kbd'); b.textContent = k; s.append(b, t); return s; }));
 // While the game loads, the sea runs out of its own name. For somebody who has been here before, what they won back stays in.

@@ -110,6 +110,7 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `reward.mjs [paid,left,dry]` | the adverts a player chooses: watched to the end, closed early, nothing to show |
 | `rescue.mjs 25 74 hit` (or `fall`, or `1 1 hit 7 endless`) | knocks you out in every level, takes the second chance and looks whether the level goes on |
 | `offers.mjs 852 283 1 59`, `title.mjs` | pictures of every screen with an advert, and of the start screen in eight sizes |
+| `load.mjs` | what a player sees when a file gets lost on the way: the page tries again by itself, twice, and then says so |
 | `dbg3.mjs LEVEL SECONDS EVERY "[js]"` | traces anything while the robot plays |
 
 `GAME=/some/folder` in front of a command tests another copy, for example the unpacked ZIP.
@@ -120,7 +121,7 @@ Before publishing: all robots, normal and clumsy, on every level that could be t
 
 1. `node for-claude/stamp.mjs` (gives every file a new version number in `index.html`, so browsers do not mix old and new files, and adds new files to the list).
 2. Commit, then `git push origin main main:gh-pages`. It is live a minute later.
-3. Open the link and play the first level.
+3. Open the link and play the first level. In the first minutes GitHub sometimes fails to hand out one of the files. The page then loads again by itself.
 
 For GameDistribution: `python3 for-claude/make-zip.py . who-stole-the-sea-gamedistribution.zip f93f99ec272346fc95bdc482413f9238`. It puts the whole game into one script (starts faster, also runs on iPhones from iOS 15.4, which do not know import maps), writes the ID into `config.js` and leaves everything out that points to another site. Unpack it and test that copy. Their rules want the ZIP to be as new as the version on GitHub, so make a new one after every update. Store texts and pictures are in the ZIP the owner got (`store/`): the three small pictures without the title, as GameDistribution asks, and the same with the title for other sites.
 
