@@ -33,7 +33,7 @@ export class Rig {
     const kk = p.mount ? 15 : 13; this.at.x = damp(this.at.x, T.x, kk, dt); this.at.z = damp(this.at.z, T.z, kk, dt); this.at.y = damp(this.at.y, T.y, p.onGround ? 8 : 11, dt);
     const cp = Math.cos(this.pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = -Math.cos(this.yaw) * cp; d *= this.zoom;
     // walk outwards until something is in the way
-    let L = d; const n = 11; for (let i = 1; i <= n; i++) { const t = i / n * d + .25, x = this.at.x + dx * t, y = this.at.y + dy * t, z = this.at.z + dz * t; if (y < g.ground.at(x, z) + .32) { L = Math.max(.9, t - d / n); break; } const s = g.solids.inside(x, y, z); if (s && !THIN.has(s.tag)) { L = Math.max(.9, t - d / n); break; } }
+    let L = d; const n = 11; for (let i = 1; i <= n; i++) { const t = i / n * d + .25, x = this.at.x + dx * t, y = this.at.y + dy * t, z = this.at.z + dz * t; if (y < g.ground.at(x, z) + .32 || g.stage?.roof && y > g.stage.roof(x, z) - .5) { L = Math.max(.9, t - d / n); break; } const s = g.solids.inside(x, y, z); if (s && !THIN.has(s.tag)) { L = Math.max(.9, t - d / n); break; } }
     this.cur = this.fresh ? L : L < this.cur ? damp(this.cur, L, 22, dt) : damp(this.cur, L, 3.2, dt); this.fresh = 0;
     c.position.set(this.at.x + dx * this.cur, this.at.y + dy * this.cur, this.at.z + dz * this.cur); const gy = g.ground.at(c.position.x, c.position.z) + .3; if (c.position.y < gy) c.position.y = gy;
     // never let the waterline cut the lens in half

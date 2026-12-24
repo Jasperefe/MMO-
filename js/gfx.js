@@ -22,12 +22,15 @@ export const U = {
   uDeep: { value: C('#000') }, uShal: { value: C('#000') }, uFog: { value: .002 }, uCloudL: { value: C('#000') }, uCloudD: { value: C('#000') },
   uHgt: { value: null }, uNrm: { value: null }, uMask: { value: null }, uNoi: { value: null }, uWatN: { value: null },
   uPlayer: { value: V3(0, 0, 0) }, uCamP: { value: V3(0, 0, 0) }, uFlash: { value: 0 }, uAurora: { value: 0 }, uWld: { value: 1 / SIZE }, uWake: { value: 0 }, uStg: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+  // caves: rings of sound that light up what they touch (place, seconds since the ring) and up to six lamps that can change (place, reach)
+  uEcho: { value: [new THREE.Vector4(0, 0, 0, 99), new THREE.Vector4(0, 0, 0, 99)] }, uEchoK: { value: 0 }, uLampN: { value: 0 }, uLampP: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: 6 }, () => V3(0, 0, 0)) },
 };
 
 export const COMMON = /* glsl */`
 uniform float uTime,uWld,uWake,uDusk,uPull,uUnder,uMoonR,uFog,uFlash,uAurora;
 uniform vec3 uSunDir,uSunCol,uMoonDir,uMoonX,uMoonY,uLightDir,uLightCol,uZen,uMid,uHor,uGnd,uDeep,uShal,uCloudL,uCloudD,uPlayer,uCamP;
 uniform sampler2D uHgt,uNrm,uMask,uNoi,uWatN;
+uniform vec4 uEcho[2],uLampP[6]; uniform vec3 uLampC[6]; uniform float uEchoK,uLampN;
 ${TIDE_GLSL}${WAVES_GLSL}
 #define W2UV(p) ((p)*uWld+.5)
 vec3 whiteLit(){ return uLightCol*.60+uMid*.28+uHor*.36; }
@@ -74,6 +77,12 @@ vec3 fogged(vec3 c,vec3 wp){
   float f=1.-exp(-pow(dist*uFog,1.28)); f*=mix(1.,.62,clamp(wp.y/80.,0.,1.));
   return mix(c,skyAt(normalize(vec3(d.x,max(d.y,0.)*.7+.035,d.z))),clamp(f,0.,1.));
 }
+// Lamps and echoes in the dark
+vec3 caved(vec3 c,vec3 alb,vec3 w,vec3 n){
+  if(uLampN>.5) for(int i=0;i<6;i++){ if(float(i)>=uLampN) break; vec3 d=uLampP[i].xyz-w; float q=dot(d,d), r=uLampP[i].w, a=max(1.-q/(r*r),0.); c+=alb*uLampC[i]*a*a*(dot(n,d)/sqrt(q+.01)*.5+.5)/(1.+q*.03); }
+  if(uEchoK>.001) for(int i=0;i<2;i++){ float d=length(w-uEcho[i].xyz), ag=uEcho[i].w-d/24.; if(ag>0.&&ag<7.){ float fl=smoothstep(.45,.8,abs(n.y)), ln=mix(smoothstep(.80,.93,fract(w.y*1.15))*smoothstep(1.,.96,fract(w.y*1.15)),smoothstep(.86,.95,fract(d*.42))*smoothstep(1.,.97,fract(d*.42)),fl); c+=mix(vec3(.16,.95,1.),vec3(.55,.45,1.),smoothstep(0.,3.5,ag))*uEchoK*(exp(-ag*8.)*.8+exp(-ag*.62)*(.055+.40*ln+.35*pow(1.-abs(dot(n,normalize(uCamP-w))),3.)))*exp(-d*.012); } }
+  return c;
+}
 // What water does to anything beneath its surface, seen from above
 vec3 sunk(vec3 c,vec3 alb,vec3 wp,vec3 n){
   float dep=tideAt(wp.xz,0.)-wp.y; if(dep<=0.) return c;
@@ -118,6 +127,7 @@ export function patch(mat, o = {}) {
         ${o.rim ? `{ vec3 vd=normalize(uCamP-vW); float rm=pow(1.-max(dot(nW,vd),0.),3.); outgoingLight+=skyAt(normalize(nW+vec3(0.,.3,0.)))*rm*${(+o.rim).toFixed(2)}; }` : ''}
         ${o.aux ? 'outgoingLight+=alb*vGlow*mix(.35,1.,uDusk);' : ''}
         ${o.late || ''}
+        outgoingLight=caved(outgoingLight,alb,vW,nW);
         ${o.nosea ? '' : 'outgoingLight=sunk(outgoingLight,alb,vW,nW);'}
         outgoingLight=fogged(outgoingLight,vW);
         #include <opaque_fragment>`);

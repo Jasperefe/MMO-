@@ -17,7 +17,7 @@ export class Track {
   // parts: [length, turn in degrees, slope, width]
   part() { if (this.parts?.length) return this.parts.shift(); const r = this.r, o = this.o, w = o.W || 13; return [50 + r() * 60, (r() < .5 ? -1 : 1) * (10 + r() * (o.bend || 38)), (o.slope ?? .30) + (r() - .5) * .20, w * (.85 + r() * .4)]; }
   need(d) {
-    while (this.X.length <= d + 2) { if (!this.cur || this.X.length - this.at0 >= this.cur[0]) { this.cur = this.part(); this.at0 = this.X.length; } const [L, T, s, w] = this.cur, i = this.X.length - 1, u = clamp((i - this.at0) / L), k = T * PI / 180 / L * 2 * Math.pow(Math.sin(u * PI), 2); const K = lerp(this.K[i], k, .15), H = this.H[i] + K, S = lerp(this.S[i], s, .03); this.K.push(K); this.H.push(H); this.S.push(S); this.W.push(lerp(this.W[i], w || 13, .03)); this.X.push(this.X[i] + Math.sin(H) * Math.cos(S)); this.Z.push(this.Z[i] + Math.cos(H) * Math.cos(S)); this.Y.push(this.Y[i] - Math.sin(S)); }
+    while (this.X.length <= d + 2) { if (!this.cur || this.X.length - this.at0 >= this.cur[0]) { this.cur = this.part(); this.at0 = this.X.length; } const [L, T, s, w] = this.cur, i = this.X.length - 1, u = clamp((i - this.at0) / L), k = T * PI / 180 / L * 2 * Math.pow(Math.sin(u * PI), 2); const K = lerp(this.K[i], k, .15), H = this.H[i] + K, S = lerp(this.S[i], s, this.o.ks || .03); this.K.push(K); this.H.push(H); this.S.push(S); this.W.push(lerp(this.W[i], w || 13, .03)); this.X.push(this.X[i] + Math.sin(H) * Math.cos(S)); this.Z.push(this.Z[i] + Math.cos(H) * Math.cos(S)); this.Y.push(this.Y[i] - Math.sin(S)); }
   }
   get(A, d) { d = Math.max(0, d); this.need(d); const i = d | 0, u = d - i; return A[i] + (A[i + 1] - A[i]) * u; }
   head(d) { return this.get(this.H, d); }

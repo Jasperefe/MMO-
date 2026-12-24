@@ -1,6 +1,6 @@
 {
-  "name": "Moonpull",
-  "short_name": "Moonpull",
+  "name": "Who Stole the Sea?",
+  "short_name": "Stolen Sea",
   "description": "A 3D adventure game that runs in your browser. A giant moon drags the sea away every few minutes: run across the seabed, then sail over it.",
   "start_url": "./",
   "scope": "./",

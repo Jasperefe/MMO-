@@ -1,7 +1,7 @@
 // Sites that host the game may want an advert between levels. Nothing here does anything until config.js holds an ID.
 export class Portal {
   constructor(g) {
-    this.g = g; const id = window.MOONPULL?.gameDistribution; if (!id) return; this.on = true;
+    this.g = g; const id = window.GAME_SITE?.gameDistribution; if (!id) return; this.on = true;
     window.GD_OPTIONS = { gameId: id, onEvent: e => { if (e.name === 'SDK_GAME_PAUSE') this.hold(true); if (e.name === 'SDK_GAME_START') this.hold(false); } };
     if (!document.getElementById('gamedistribution-jssdk')) { const s = document.createElement('script'); s.id = 'gamedistribution-jssdk'; s.src = 'https://html5.api.gamedistribution.com/main.min.js'; document.head.append(s); }
   }

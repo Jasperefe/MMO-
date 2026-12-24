@@ -44,6 +44,17 @@ export const COACH = {
   blow: { t: 'Stand on the grate and ring', k: ['Q', 'or right click'], h: 'Stand on the grate and press Bell', show: 'hit', ev: 'jets' },
   fire: { t: 'Light a fire', k: ['E'], h: 'Press the red button to light a fire', show: 'use', ev: 'fires' },
   pushdown: { t: 'Your bell pushes the water down for a moment', k: ['Q', 'or right click'], h: 'Press Bell to push the water down', show: 'hit', ev: 'rings' },
+  steer: { t: 'Steer through the holes in the rock', k: ['W', 'A', 'S', 'D'], h: 'Steer through the holes with your left thumb', show: 'stick', ok: g => (g.stage?.passed || 0) > 1 },
+  cape: { t: 'Hold jump to open your cape and slow down', k: ['Space'], h: 'Hold Cape to slow down', show: 'jump', ev: 'capes' },
+  echo: { t: 'Ring the bell. The echo shows you the cave', k: ['Q', 'or right click'], h: 'Press Bell. The echo shows you the cave', show: 'hit', ev: 'rings' },
+  rails: { t: 'Left and right change rails', k: ['A', 'D'], h: 'Push left or right to change rails', show: 'stick', dir: 'x', ok: g => (g.levels.run?.stat.switches || 0) > 1 },
+  cartjump: { t: 'Jump over the holes', k: ['Space'], h: 'Press Jump over the holes', show: 'jump', ev: 'hops' },
+  duck: { t: 'Duck under the beams', k: ['Q', 'or S'], h: 'Press Duck under the beams', show: 'hit', ok: g => (g.stage?.duck || 0) > .7 },
+  turn: { t: 'Turn the crystal', k: ['E'], h: 'Press the red button to turn it', show: 'use', ev: 'turns' },
+  bounce: { t: 'Jump on the mushroom', k: ['Space'], h: 'Jump on the mushroom', show: 'jump', ev: 'bounces' },
+  bat: { t: 'Hit it when it dives at you', k: ['Q', 'or right click'], h: 'Press Hit when it dives at you', show: 'hit', ev: 'bats' },
+  pullgem: { t: 'Look at a gem and pull it out', k: ['F', 'or click'], h: 'Look at a gem and press Hook', show: 'hook', ev: 'pulled' },
+  arm: { t: 'Step aside, then hit it while it lies there', k: ['Q', 'or right click'], h: 'Step aside. Then press Hit while it lies there', show: 'hit', ev: 'arms' },
   throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Hook an urchin to throw it at a crab', show: 'hook', ev: 'urchins' },
 };
 

@@ -7,9 +7,10 @@ import { stroll } from './way.js';
 import { SURF, SURFX } from './surflevels.js';
 import { ICE, ICEX } from './icelevels.js';
 import { FLIP, FLIPX } from './fliplevels.js';
+import { CAVE, CAVEX } from './cavelevels.js';
 import { clamp, lerp, rng } from './core.js';
 
-export const CHAPTERS = ['Washed ashore', 'The Turnabout', 'Wind and fire', 'Deep water', 'The Eye', 'Anchor Hollow', 'The moon', null, 'The giant wave', 'The frozen sea', 'Flip the tide'];
+export const CHAPTERS = ['Washed ashore', 'The Turnabout', 'Wind and fire', 'Deep water', 'The Eye', 'Anchor Hollow', 'The moon', null, 'The giant wave', 'The frozen sea', 'Flip the tide', 'Under the Blue Hole'];
 const S1 = [26.4, 23.8, 222.6], S2 = [28.4, 38.3, 219], HOLE = [-80, -92], ARENA = [96, -58];
 const on = (g, p, h = 1.1) => [p[0], g.floorAt(p[0], p[1], p[3] ?? 60) + (p[2] ?? h), p[1]], sea = p => [p[0], p[2] ?? 1.1, p[1]];
 const P = g => g.player.pos, far = (g, x, z) => Math.hypot(P(g).x - x, P(g).z - z), spot = (g, x, z, near = 5, up = 2.4) => ({ x, y: g.floorAt(x, z, 60) + up, z, near });
@@ -166,9 +167,9 @@ export const LEVELS = [
     ], tip: 'Do not stop to fight. Run in long straight lines.' },
 ];
 
-LEVELS.push(...SURF, ...ICE, ...FLIP);
+LEVELS.push(...SURF, ...ICE, ...FLIP, ...CAVE);
 // Levels beside the ladder: endless ones with a high score, and the secret ones
-export const EXTRA = [...SURFX, ...ICEX, ...FLIPX];
+export const EXTRA = [...SURFX, ...ICEX, ...FLIPX, ...CAVEX];
 
 // Bowling: keep a couple of crabs and urchins about
 function L19(g, R, dt) { R.ft = (R.ft || 0) - dt; if (R.ft > 0 || g.mode !== 'play') return; R.ft = .7; let c = 0, u = 0; for (const f of g.foes) if (f instanceof Urchin) u++; else if (f.st !== 'dead') c++; const need = R.need - R.c; if (c < Math.min(need, R.many || 3)) ring(g, R, 13, 19, (x, z) => crabs(g, [[x, z, R.tier ?? 1]], 0)); if (u < 3) ring(g, R, 8, 13, (x, z) => { const q = new Urchin(g, x, z); q.keep = 1; g.foes.push(q); g.fx.dust(x, g.ground.at(x, z) + .2, z, 6, '#d9cba6', .4); }); }
@@ -267,7 +268,7 @@ export class Levels {
       if (live) { R.t += dt; R.gt += dt; } D.tick?.(g, R, dt, this); if (R.wild) this.wild(R, dt); if (G.show || G.place) { R.sh = (R.sh || 0) - dt; if (R.sh < 0) { R.sh = .2; this.show(); } } if (G.count) { const c = G.count(g, R); if (c !== R.c) { const q = G.unit ? 10 : 1, was = R.c; R.c = c; if (Math.floor(was / q) !== Math.floor(c / q)) this.show(); } } else if (R.set && R.set.got !== R.c) { R.c = R.set.got; this.show(); } if (G.done?.(g, R)) R.c = R.need;
       const o = this.aim(); if (g.stage?.bare) this.guide.to(null); else this.guide.to(o, R.n <= 10 && G.trail !== false && !!o); if (G.trail === false && o) this.guide.always = false; this.lesson(G, o);
       if (R.c >= R.need && g.mode !== 'talk' && !(g.held && !G.got)) return this.next(); if (live || g.mode === 'cine') { this.lose(D, T, p); const own = R.state === 'go' && live && D[D.stage]?.lost?.(g.stage, R); if (own) this.fail('own', own); }
-    } else { this.guide.to(null); if (R.state === 'won' || R.state === 'lost') { R.w -= dt; if (R.w <= 0 && !R.shown && (g.mode === 'play' && !g.held && (!p.frozen || R.state === 'lost') || g.mode === 'cine' && R.state === 'lost')) { R.shown = 1; R.state === 'won' ? this.card(R) : this.sorry(R); } } }
+    } else { this.guide.to(null); if (R.state === 'won' || R.state === 'lost') { R.w -= dt; if (R.w <= 0 && !R.shown && R.out !== 1 && (g.mode === 'play' && !g.held && (!p.frozen || R.state === 'lost') || g.mode === 'cine' && R.state === 'lost')) { if (R.state === 'won' && R.D.outro && !R.out) return this.outro(R); R.shown = 1; R.state === 'won' ? this.card(R) : this.sorry(R); } } }
     this.guide.update(dt);
   }
   aim() { const R = this.run, G = this.goal(); if (!G || R.state !== 'go') return null; if (R.set) { const o = R.set.order ? this.tok.next(R.set) : this.tok.near(R.set, P(this.g)); return o && { x: o.x, y: o.y + (R.set.kind === 'ring' ? 0 : 1), z: o.z, near: 3, up: 1.6 }; } return G.at ? G.at(this.g, R) : null; }
@@ -288,6 +289,8 @@ export class Levels {
     const g = this.g, R = this.run, D = R.D, n = R.n; R.state = 'won'; R.w = .9; let m = 1; if (R.t <= D.par) m |= 2; const v = D.star.c(g, R); if (D.star.n ? v >= D.star.n : v) m |= 4; const was = this.st.done[n], first = !was, old = was?.[0] || 0; R.m = m; R.first = first; R.fresh = m & ~old; R.rec = !was || R.t < was[1]; this.st.done[n] = [old | m, Math.min(was?.[1] || 1e9, Math.round(R.t * 10) / 10)]; if (n > EX) R.up = false; else if (n > TR) { R.up = (this.st.tr || 1) <= n - TR; if (R.up) this.st.tr = n - TR + 1; } else { R.up = this.top <= n; if (R.up) this.st.at = n + 1; } this.tries[n] = 0;
     R.pay = first ? D.pay : 0; R.pay += this.count(R.fresh) * 12; if (!R.pay) R.pay = 8; g.save.bank += R.pay; g.save.total += R.pay; g.ui.bank(); if (first && D.gift?.[1]) g.save.flags[D.gift[1]] = true; if (first) D.won?.(g); if (D.lens && !g.save.lenses[D.lens]) { R.w = 1.2; g.lens(D.lens); } g.ui.refresh(); this.guide.to(null); this.guide.teach0(); g.ui.mission({ n: this.title(n), t: 'Level complete', s: '', c: '', dots: D.goals.length, i: D.goals.length, ok: 1 }); g.audio.win(2); const p = P(g); g.fx.burst(p.x, p.y + 2.6, p.z, 46, { shape: 'flake', color: ['#ef6a52', '#eab54e', '#2a9d95', '#fff1d6'], size: .16, speed: 6, lift: 4, g: 6, life: 2.2, spin: 6 }); if (g.player.onGround && !g.player.mount) g.player.av.play?.('ring', .5); for (const f of g.foes) if (f.st !== 'dead') f.flee?.(); g.persist();
   }
+  // A film after the last goal, before the stars
+  outro(R) { const g = this.g; R.out = 1; g.player.frozen = true; g.ui.fade(1); setTimeout(() => { if (this.run !== R) return; this.reset(); g.leave(); R.D.outro(g, () => { if (this.run === R) { R.out = 2; R.w = .4; } }); g.ui.fade(0); }, 420); }
   // A level without an end: how far did you get?
   best(n) { return (this.st.done[n]?.[1] || 0).toLocaleString('en'); }
   tally() { const g = this.g, R = this.run, D = R.D, v = Math.round(D.get(g, R)), was = this.st.done[R.n], S = D.score, m = (v >= S[0] ? 1 : 0) | (v >= S[1] ? 2 : 0) | (v >= S[2] ? 4 : 0); R.state = 'won'; R.w = 1.2; R.sc = v; g.player.frozen = false; R.rec = v > (was?.[1] || 0); R.m = m; R.fresh = m & ~(was?.[0] || 0); this.st.done[R.n] = [(was?.[0] || 0) | m, Math.max(was?.[1] || 0, v)]; R.pay = Math.min(200, Math.round(v / 60)) + this.count(R.fresh) * 12; g.save.bank += R.pay; g.save.total += R.pay; g.ui.bank(); this.guide.teach0(); R.rec ? g.audio.win(2) : g.audio.lose(); g.persist(); }

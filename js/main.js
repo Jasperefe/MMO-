@@ -40,7 +40,9 @@ import { WORLDS } from './worlds.js';
 import { Powers } from './powers.js';
 import { TAU, clamp, damp, lerp, smooth, wrapAngle, pick } from './core.js';
 
-const KEY = 'moonpull-1', OPT = 'moonpull-options';
+const KEY = 'wsts-1', OPT = 'wsts-options';
+// saves made under the game's first name move over
+try { for (const [n, o] of [[KEY, 'moonpull-1'], [OPT, 'moonpull-options']]) { const v = localStorage.getItem(o); if (v != null && localStorage.getItem(n) == null) localStorage.setItem(n, v); } } catch { /* no storage here */ }
 const fresh = () => ({ v: 1, step: 0, lv: { at: 1, done: {}, v: 2 }, bag: 0, bank: 0, total: 0, tides: 0, look: { ...LOOK0, sail: 0 }, up: { rope: 0, bag: 0, boots: 0, hearts: 0, strength: 0, fins: 0, lungs: 0, lure: 0, boat: 0 }, flags: {}, relics: [], fish: {}, lenses: {}, best: {}, ghost: {}, chests: {}, build: [], lit: [], hats: [], sails: [], stats: {}, tips: {}, track: null, digN: 0 });
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 const QUAL = { low: { trees: -1e9, plants: .45, grass: 9000, grassSpan: 34, far: .62, shadow: 1024, msaa: 0, rays: false, px: 1, lod: .6, water: .72, light: false, folk: { near: 1, npcCloth: 8, max: 9, others: 5 } }, med: { trees: 22, plants: .8, grass: 30000, grassSpan: 42, far: .9, shadow: 2048, msaa: 2, rays: true, px: 1.25, lod: .85, water: .9, light: true, folk: { near: 0, npcCloth: 12, max: 14, others: 9 } }, high: { trees: 60, plants: 1, grass: 56000, grassSpan: 48, far: 1.15, shadow: 2048, msaa: 4, rays: true, px: 1.75, lod: 1.15, water: 1, light: true, folk: { near: 0, npcCloth: 18, max: 17, others: 14 } } };
@@ -263,7 +265,7 @@ class Game {
 const _d = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0), _f = new THREE.Vector3();
 
 // ---- start ----
-const $ = id => document.getElementById(id), g = new Game($('c')); window.moonpull = g;
+const $ = id => document.getElementById(id), g = new Game($('c')); window.wsts = g;
 const bar = (v, t) => { $('load').querySelector('i').style.width = v * 100 + '%'; $('load').querySelector('span').textContent = t; };
 const oops = m => { $('load').hidden = false; $('load').querySelector('div').hidden = true; $('load').querySelector('span').textContent = m; $('start').hidden = true; };
 let started = false;
