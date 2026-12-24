@@ -30,7 +30,7 @@ export class Powers {
   // the shield takes it; says whether it did
   block() { if (!this.has('shield')) return false; this.on.shield = 0; const g = this.g, P = g.player.pos; g.audio.clink(); g.audio.pop(); g.fx.burst(P.x, P.y + .9, P.z, 24, { shape: 'dot', color: ['#dff8ff', '#7fe3ff'], size: .12, speed: 5, life: .5, glow: 1 }); g.fx.ringPulse(P.x, P.y + .9, P.z, '#9fe9ff', 2, .5); g.player.inv = Math.max(g.player.inv, .9); this.show(); return true; }
   clear() { this.on = {}; this.show(); this.k = 1; this.size(1); if (this.m) this.m.visible = false; }
-  show() { this.g.ui.powers(Object.keys(this.on).filter(k => this.on[k] > 0).map(k => [k, this.on[k] / POWERS[k].t])); }
+  show() { this.g.ui.powers(Object.keys(this.on).filter(k => this.on[k] > 0).map(k => [k, Math.min(1, this.on[k] / POWERS[k].t)])); }
   size(k) { this.g.player.av.grow(k); }
   update(dt) {
     const g = this.g; let n = 0; for (const k in this.on) if (this.on[k] > 0) { n++; const was = this.on[k]; this.on[k] -= dt; if (this.on[k] <= 0) { g.audio.tone({ f: 520, f2: 260, v: .08, d: .2, type: 'triangle' }); this.show(); } else if (was > 2.5 && this.on[k] <= 2.5) g.audio.tone({ f: 760, v: .05, d: .1 }); } this.t = (this.t || 0) - dt; if (n && this.t < 0) { this.t = .2; this.show(); }

@@ -23,7 +23,7 @@ This folder is for the Claude who carries on with this game. The player never se
 * Played **sideways** (landscape) on phones from 6 inches up, on tablets and on computers.
 * The player must **never walk through things**.
 * **Single player only** for now. The multiplayer code is still in the game but switched off (`net.js`, `others.js`, `pearl.js`, `help.js`).
-* It will go on GameDistribution and other game sites. He still has to send his game ID for `config.js`.
+* It goes on GameDistribution (he began to send it in on 24 December 2026, game ID `f93f99ec272346fc95bdc482413f9238`) and later on other game sites. Adverts are how the game earns money: place them well, but **never sell a skipped level** (section 9 of `HOW-IT-WORKS.md`).
 * The README on GitHub stays a title, one sentence and the play link. Nothing else. Put notes in this folder.
 * Characters look like an animated film: round, high detail, clothes that move.
 * No names, characters or music that belong to somebody else.
@@ -39,4 +39,4 @@ He writes short messages, often from his phone. Answer in short, plain sentences
 
 ## Not tested so far
 
-Real phones other than the owner's iPhone, Firefox, a gamepad, the real GameDistribution service, a real graphics card (all tests ran on a computer without one, so speed was judged by counting triangles and draw calls).
+Real phones other than the owner's iPhone, a gamepad, real adverts from GameDistribution (only a stand-in and their script without its servers), a real graphics card (all tests ran on a computer without one, so speed was judged by counting triangles and draw calls). Firefox 136 and Safari's engine (WebKitGTK 2.52) were tried on the start screen and one level of each world.

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Solids } from './solids.js';
 import { U } from './gfx.js';
 import { solidMat } from './flora.js';
+import { shade } from './shade.js';
 import { SIZE } from './world.js';
 import { clamp, damp, smooth, TAU } from './core.js';
 
@@ -47,7 +48,7 @@ export class Pool {
 export class Stage {
   constructor(g) { this.g = g; this.root = new THREE.Group(); this.solids = new Solids(); this.t = 0; this.vents = []; this.water = null; this.grav = 1; this.old = new THREE.Group(); this.old.visible = false; }
   // What stays on while the islands are away
-  keep() { const g = this.g, a = g.player.av; return new Set([g.sky, g.water, g.air.sun, g.air.sun.target, g.air.hemi, g.air.fill, g.player.light, g.fx.m, g.limbs.m, g.glow.m, g.glass.m, g.hook.head, g.hook.stones, g.guide?.m, a.mesh, a.orb, a.hookG, ...a.cl.map(c => c.m), ...Object.values(g.levels.tok.m), g.levels.guide.m, ...(this.also || [])]); }
+  keep() { const g = this.g, a = g.player.av; return new Set([g.sky, g.water, g.air.sun, g.air.sun.target, g.air.hemi, g.air.fill, g.player.light, g.fx.m, shade.m, g.limbs.m, g.glow.m, g.glass.m, g.hook.head, g.hook.stones, g.guide?.m, a.mesh, a.orb, a.hookG, ...a.cl.map(c => c.m), ...Object.values(g.levels.tok.m), g.levels.guide.m, ...(this.also || [])]); }
   up() {
     const g = this.g, keep = this.keep(), F = this.ground; this.was = { ground: g.ground, solids: g.solids, anch: g.hook.anch, span: g.air.r, water: g.water.visible, tex: ['uHgt', 'uNrm', 'uMask', 'uWld'].map(k => [k, U[k].value]) };
     for (const o of g.scene.children.slice()) if (!keep.has(o)) this.old.add(o); g.scene.add(this.old, this.root); g.ground = g.sea.ground = F; g.solids = this.solids; const T = F.textures(); for (const k in T) U[k].value = T[k]; U.uWld.value = 1 / F.size; g.hook.anch = []; g.hook.target = null; g.hook.stones.count = 0;

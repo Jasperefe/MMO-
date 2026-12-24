@@ -63,6 +63,7 @@ export class Cart extends Stage {
   }
 
   // ---- driving ----
+  revive() { this.lead = this.C.chase || 0; this.stun = 0; }
   jumpUp(v = 9.2) { const g = this.g; this.ve = v; this.air = true; this.duck = 0; g.audio.jump(); g.audio.rattle(0); }
   go(s) { const n = clamp(this.lane + s, -1, 1); if (n === this.lane) { this.g.audio.thud(); this.nudge = s * .25; return; } this.lane = n; this.a0 = this.a; this.sw = 0; this.g.audio.rattle(1); this.g.stat('switches'); }
   drive(dt, mx, my, live, jump) {

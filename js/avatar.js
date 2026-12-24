@@ -9,6 +9,8 @@ import * as W from './wardrobe.js';
 import { outfit, WHO } from './outfits.js';
 import { Kit } from './kit.js';
 import { TAU, clamp, damp, lerp, smooth, Spring, wrapAngle } from './core.js';
+import { shade } from './shade.js';
+const AFOOT = new Set(['idle', 'run', 'air', 'glide', 'sit', 'skate', 'zip', 'fish']); // on their own feet: these get a patch of shadow
 export { SKIN, HAIR, CLOTH, LURE, HATS, HAIRS, BODIES, LOOK0 } from './wardrobe.js';
 const hyp = (x, y, z = 0, w = 0) => Math.sqrt(x * x + y * y + z * z + w * w);
 
@@ -79,6 +81,7 @@ export class Avatar {
     if (s.q) { q1.set(P.R); qmul(P.R, 0, s.q, 0, q1, 0); qrot(_a, 0, s.q, 0, P.root[0] - x, P.root[1] - y, P.root[2] - z); P.root[0] = x + _a[0]; P.root[1] = y + _a[1]; P.root[2] = z + _a[2]; } // standing on something that is itself tipped
     P.ov.fill(0); P.fk(); this.limbs(dt, st, s, x, y, z, yaw, hip); this.springs(dt, dist); P.matrices(); this.mesh.visible = this.shown;
     this.cloths(dt, dist, x, y, z, yaw, st, s); this.faces(dt, dist, st); this.carry(dt);
+    if (this.shown && dist < 20 && this.o.floor && AFOOT.has(st) && !s.q && !this.o.riding?.()) shade.under(P, id, k, x, y, z, yaw, this.o.floor, dist < 14);
   }
   detail(d) { const q = QF.near, l = this.o.hook ? (d < 3.1 ? 0 : 1) : d < 7 - q * 3 ? 0 : d < 18 - q * 6 ? 1 : d < 42 - q * 12 ? 2 : 3; if (l !== this.lod) { this.lod = l; this.mesh.geometry = this.geos.at(l); } }
   states(st, sp, s, dt, hip) {

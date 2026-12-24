@@ -57,6 +57,7 @@ export class Walk extends Stage {
   fell() { this.falls++; this.g.stat('falls'); this.oops(this.C.fall || 'Careful!'); }
   oops(say, free) { const g = this.g, p = g.player, R = g.levels.run; g.hook.end(); if (!free && R?.state === 'go' && !(this.C.boss && p.hp <= 1)) { p.hp = Math.max(0, p.hp - 1); p.calm = 0; g.levels.hit(1); g.ui.hearts(); g.post.hurt = .5; } if (p.hp <= 0) { p.vel.set(0, 0, 0); this.away = 1; g.faint(); return; } g.ui.pop(say); this.lift(); }
   lift(to = this.spot?.() || this.safe) { const g = this.g, p = g.player, R = g.levels.run; this.away = 1; p.frozen = true; g.post.fade = .01; this.fadeUp = { t: 0, to: { ...to } }; }
+  revive() { if (this.away) this.lift(); }
   lifting(dt) { const F = this.fadeUp, g = this.g, p = g.player; if (!F) return; F.t += dt; if (F.t < .28) g.post.fade = smooth(0, .26, F.t); else { if (!F.done) { F.done = 1; const T = F.to; p.place(T.x, T.z, T.yaw ?? p.yaw, T.y + .05); p.inv = 1.6; p.frozen = false; p.breath = 1; if (T.yaw != null) g.rig.yaw = T.yaw; g.rig.ready = false; this.away = 0; } g.post.fade = 1 - smooth(.30, .62, F.t); if (F.t > .64) { g.post.fade = 0; this.fadeUp = null; } } }
   update(dt) { super.update(dt); this.lifting(dt); this.shocks(dt); this.g.powers.update(dt); for (const k in this.P) this.P[k].begin(); this.C.tick?.(this, dt); this.live?.(dt); for (const k in this.P) this.P[k].end(); }
   // A ring that races out over the ground: jump it

@@ -12,7 +12,7 @@ Add `#stats` to the address to see frames, triangles and draw calls.
 | `lib/` | three.js 0.180 |
 | `cast.json` | bodies, faces and moves of the people. The only thing that was not made in code (made from CC0 material) |
 | `art/` | the still picture of the start screen, one small picture per world for the level map |
-| `config.js` | the GameDistribution ID goes here |
+| `config.js` | stays empty here, so the GitHub page has no adverts. The ID only goes into the ZIP for GameDistribution (section 7) |
 
 Everything you see and hear is made in code: models with `kit.js`, surfaces in shaders (`gfx.js`), sound in `audio.js`, tunes in `songs.js`. Keep it that way. It keeps the download at about 6 MB and there are no rights to clear.
 
@@ -25,6 +25,8 @@ In a console the whole game is `window.wsts`. The robots use it.
 * **What is solid:** `solids.js`. Boxes (tilted ones are ramps), pillars, domes and "odd" shapes that are measured from their mesh. The ground is a height field: `g.ground.at(x, z)`, or `Field` in a stage. `g.floorAt(x, z, max)` is the higher of the two.
 * **The islands (levels 1 to 24):** `world.js`, `terrain.js`, `flora.js`, `props.js`, `tide.js`, `water.js`, `story.js`, `activities.js`, `boss.js`, `vehicles.js`, `crab.js`.
 * **Levels:** `levels.js` (rules, levels 1 to 24, Moon Trials), `*levels.js` for the worlds, `tokens.js` (things to collect), `guide.js` (trail of light, cards for new players), `menus.js` (level map, cards), `ui.js`.
+* **Adverts and second chances:** `portal.js` (the service), `menus.js` (`go()`, `ready()`, `adBtn()`, `offer()`), `levels.js` (`rescue()`, `carry()`, `arm()`). See section 9.
+* **Soft dark patches under feet:** `shade.js`, called from `avatar.js`.
 * **Worlds after 24:** a **stage** is a small world of its own. `stage.js` puts the islands away and brings its own ground, solids, sky and water.
 
 | World | Levels | Stage files |
@@ -104,7 +106,13 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `mash.mjs 1 74 14` | presses everything at random for 14 s in every level and looks for crashes |
 | `tour2.mjs "5:6,27:14" 852 393` | one picture from the middle of each level (level:seconds) |
 | `art.mjs NAME 1280 720 hero2 2 '{...}' 'css'` | stages the store pictures (hero, Skitter, the moon with her eyes open) |
+| `ads.mjs [normal,slow,late,none,hang,splash,blocked]` | the breaks between levels with a stand-in for GameDistribution, at the address the game has there, inside another page. `REAL=path/to/the/service.js` tries their own script |
+| `reward.mjs [paid,left,dry]` | the adverts a player chooses: watched to the end, closed early, nothing to show |
+| `rescue.mjs 25 74 hit` (or `fall`, or `1 1 hit 7 endless`) | knocks you out in every level, takes the second chance and looks whether the level goes on |
+| `offers.mjs 852 283 1 59`, `title.mjs` | pictures of every screen with an advert, and of the start screen in eight sizes |
 | `dbg3.mjs LEVEL SECONDS EVERY "[js]"` | traces anything while the robot plays |
+
+`GAME=/some/folder` in front of a command tests another copy, for example the unpacked ZIP.
 
 Before publishing: all robots, normal and clumsy, on every level that could be touched by the change. Changes to `player.js` or `solids.js` touch all of them.
 
@@ -114,7 +122,7 @@ Before publishing: all robots, normal and clumsy, on every level that could be t
 2. Commit, then `git push origin main main:gh-pages`. It is live a minute later.
 3. Open the link and play the first level.
 
-For GameDistribution: put the ID into `config.js`, zip everything except `for-claude/`, `.git` and `README.md`, upload. `portal.js` does the adverts between levels. Store texts and pictures are in the ZIP the owner got (`store/`).
+For GameDistribution: `python3 for-claude/make-zip.py . who-stole-the-sea-gamedistribution.zip f93f99ec272346fc95bdc482413f9238`. It puts the whole game into one script (starts faster, also runs on iPhones from iOS 15.4, which do not know import maps), writes the ID into `config.js` and leaves everything out that points to another site. Unpack it and test that copy. Their rules want the ZIP to be as new as the version on GitHub, so make a new one after every update. Store texts and pictures are in the ZIP the owner got (`store/`): the three small pictures without the title, as GameDistribution asks, and the same with the title for other sites.
 
 ## 8. Mistakes not to repeat
 
@@ -127,3 +135,13 @@ For GameDistribution: put the ID into `config.js`, zip everything except `for-cl
 * **Never change the save keys** or the numbers of finished levels.
 * **iPhone Safari** pauses sound until the first tap, has a bar at the top that comes and goes, and takes the graphics away when memory runs out. Free what a stage made (`Stage.free`).
 * **Search and replace over all files** once changed the address of the cloud save. Look at every hit.
+
+## 9. Adverts
+
+The owner lives off them, so they matter. His rule: **no advert that skips a level.** GameDistribution's rules: only after a press of a button, never in the middle of a level, the game stands still and is silent while one plays, and afterwards it waits for the player.
+
+* **Breaks** (`portal.rest()`, through `ui.go(fn)`): on Play, Next level, Again, Try again, choosing a level, and when the menu is closed in Explore. The site decides whether it shows something. The game never waits longer than 8 seconds, and it goes on when the script is blocked. For 60 seconds after a chosen advert there is no break.
+* **Chosen adverts** (`portal.reward()`, violet buttons made by `ui.adBtn()`): double the moonglass of a level, get up again with full hearts, 45 more seconds, hold the sea back for 45 seconds, a better start for the next try, +75 moonglass at Bram's table (5 a day), twice the daily gift. Paid out only after `SDK_REWARDED_WATCH_COMPLETE`. The buttons are not there when there are no adverts.
+* **Second chances:** once per run. `levels.js` `rescue(R)` decides which one fits, `carry(R)` puts the player back. Every kind of stage has its own `revive()` (`surf.js`, `slope.js`, `walk.js`, `cart.js`). **A new kind of stage needs one too.** Test it with `rescue.mjs`.
+* **An advert that comes late,** in the middle of a level, stops the game and ends in the pause menu. `hold()` in `portal.js` does that.
+* On GameDistribution the game also finds its ID in the address, so a ZIP without an ID shows adverts there too.
