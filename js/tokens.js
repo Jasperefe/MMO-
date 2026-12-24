@@ -23,12 +23,12 @@ export class Tokens {
   // The nearest one still to get
   near(set, p) { let b = null, d = 1e9; for (const o of this.list) if (o.set === set && !o.got) { const q = Math.hypot(o.x - p.x, o.z - p.z) + Math.abs(o.y - p.y) * 1.5; if (q < d) { d = q; b = o; } } return b; }
   update(dt) {
-    const g = this.g, t = g.time, p = g.player, M = p.mount, P = p.pos, n = {}; let py = P.y + .8; if (M && M.kind !== 'whale') py = M.pos.y + (M.off || 0) + 1.2; const wide = M ? (M.kind === 'whale' ? 5 : 1.5) : 0;
+    const g = this.g, t = g.time, p = g.player, M = p.mount, P = p.pos, n = {}; let py = P.y + .8; if (M && M.kind !== 'whale') py = M.pos.y + (M.off || 0) + 1.2; const wide = M ? (M.kind === 'whale' ? 5 : 1.5) : 0, mag = g.powers?.has('magnet') ? 15 : 4;
     for (const o of this.list) {
       const S = o.set, open = !S.order || o.i === S.got, soon = S.order && o.i === S.got + 1; if (o.got) { o.t += dt; if (o.t > .3) continue; }
       o.s = damp(o.s, o.got ? 0 : open ? 1 : soon ? .72 : .45, o.got ? 16 : 7, dt); if (open && !o.got && g.mode === 'play') {
         const dx = o.x - P.x, dz = o.z - P.z, dy = o.y - py, d = Math.hypot(dx, dz); if (S.kind === 'ring' ? Math.hypot(d, dy) < S.r + wide : d < S.r + wide && Math.abs(dy) < 1.9 + wide) { this.take(o); }
-        else if (S.kind === 'shard' && d < 4 && Math.abs(dy) < 2.4) { const k = Math.min(1, dt * 5 * (1 - d / 4)); o.x -= dx * k; o.z -= dz * k; o.y -= dy * k; } // shards lean towards you
+        else if (S.kind === 'shard' && d < mag && Math.abs(dy) < (mag > 4 ? 9 : 2.4)) { const k = Math.min(1, dt * 5 * (1 - d / (mag + .1))); o.x -= dx * k; o.z -= dz * k; o.y -= dy * k; } // shards lean towards you
       }
       const m = this.mesh(S.kind), i = n[S.kind] = (n[S.kind] ?? -1) + 1; if (i >= KINDS[S.kind].n) continue; const bob = S.kind === 'ring' ? 0 : Math.sin(t * 2.2 + o.i * 1.3) * .12, k = o.s * (open && S.kind !== 'shard' ? 1 + Math.sin(t * 5) * .05 : 1);
       _q.setFromEuler(_e.set(0, S.kind === 'ring' ? o.yaw : t * 1.6 + o.i, 0)); m.setMatrixAt(i, _m.compose(_p.set(o.x, o.y + bob, o.z), _q, _s.setScalar(Math.max(.001, k)))); m.setColorAt(i, _c.set(open || o.got ? '#ffffff' : soon ? '#b9c6cf' : '#7d8f9c'));

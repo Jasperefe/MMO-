@@ -24,7 +24,7 @@ export class Player {
     if (this.mount) { this.mount.drive(dt, mx, my, live, jump, wx, wz); if (jump) this.buf = 0; this.after(dt); return; }
     const w = g.sea.surface(P.x, P.z); let st = this.state;
     if (g.tide.phase === 3 && st !== 'swept' && st !== 'zip' && g.tide.rise(P.x, P.z) > 2.4 && w > P.y + .55 && P.y < -1.2 && !(g.time - this.sweptAt < 9)) { this.sweep(); st = this.state; }
-    if (st === 'swept') this.doSwept(dt, w); else if (st === 'zip') this.doZip(dt, jump); else if (st === 'dive') this.doDive(dt, mx, my, live, w); else if (st === 'swim') this.doSwim(dt, wx, wz, wl, jump, live, w); else this.doLand(dt, wx, wz, wl, jump, live, w, my);
+    if (st === 'swept') this.doSwept(dt, w); else if (st === 'zip') this.doZip(dt, jump); else if (st === 'dive') this.doDive(dt, mx, my, live, w); else if (st === 'swim') this.doSwim(dt, wx, wz, wl, jump, live, w); else if (g.stage?.move?.(this, dt, wx, wz, wl, live)) { /* the stage moved you */ } else this.doLand(dt, wx, wz, wl, jump, live, w, my);
     // walls
     if (this.state !== 'zip') { const bx = P.x, bz = P.z, h = g.solids.push(P, R, P.y + (this.onGround ? STEP * .95 : .25), P.y + H); if (h) { const nx = P.x - bx, nz = P.z - bz, l = Math.hypot(nx, nz); if (l > 1e-4) { const d = (V.x * nx + V.z * nz) / l; if (d < 0) { V.x -= nx / l * d; V.z -= nz / l * d; } } } if (V.y > 0) { const rf = g.solids.roof(P.x, P.z, P.y + H * .6); if (P.y + H > rf) { P.y = rf - H; V.y = Math.min(V.y, 0); } } }
     if (g.stage) g.stage.bound?.(P, V); else { const r = Math.hypot(P.x, P.z); if (r > 392) { P.x *= 392 / r; P.z *= 392 / r; } }
@@ -41,14 +41,14 @@ export class Player {
     const top = (lerp(7.0, 10.4, smooth(.7, 2.2, this.runT)) + up.boots * .7) * lerp(1, .55, wade) * (this.atk > 0 ? .35 : 1);
     const gliding = this.state === 'glide';
     if (this.onGround) {
-      const k = wl > .05 ? 11 : 13; V.x = damp(V.x, wx * top, k, dt); V.z = damp(V.z, wz * top, k, dt); this.coyote = .11; this.airT = 0;
+      const ice = g.stage?.slip?.(P) || 0, fast = g.powers?.has('speed') ? 1.45 : 1, k = lerp(wl > .05 ? 11 : 13, wl > .05 ? 1.75 : .38, ice), tp = top * (1 + .22 * ice) * fast; V.x = damp(V.x, wx * tp, k, dt); V.z = damp(V.z, wz * tp, k, dt); if (ice > .3 && !this.on) { g.ground.normal(P.x, P.z, this.nrm); V.x += this.nrm.x * 26 * ice * dt; V.z += this.nrm.z * 26 * ice * dt; } this.coyote = .11; this.airT = 0; this.ice = ice; this.wl = wl;
       if (!this.on) { g.ground.normal(P.x, P.z, this.nrm); if (this.nrm.y < .66) { const s = (0.70 - this.nrm.y) * 60; V.x += this.nrm.x * s * dt * 6; V.z += this.nrm.z * s * dt * 6; const u = V.x * this.nrm.x + V.z * this.nrm.z; if (u < 0) { const l = this.nrm.x ** 2 + this.nrm.z ** 2; V.x -= this.nrm.x * u / l; V.z -= this.nrm.z * u / l; } } }
     } else if (gliding) {
       this.glideT += dt; const dive = clamp(my), flare = clamp(-my), to = wl > .1 && flare < .5 ? Math.atan2(wx, wz) : this.yaw, was = this.yaw; this.yaw = dampAngle(this.yaw, to, 2.3, dt); this.turn = damp(this.turn, clamp(wrapAngle(this.yaw - was) / dt * .55, -1.4, 1.4), 6, dt);
       const u = g.updraft(P), s = lerp(lerp(9.6, 13.4, dive * .8), 5.8, flare) * (u ? .42 : 1); V.x = damp(V.x, Math.sin(this.yaw) * s, 1.9, dt); V.z = damp(V.z, Math.cos(this.yaw) * s, 1.9, dt); let vy = lerp(lerp(-1.9, -3.4, dive * .8), -1.25, flare); if (u) vy = u; V.y = damp(V.y, vy, u ? 2.6 : 3.4, dt);
       if (Math.random() < dt * 14) g.fx.add(P.x + (Math.random() - .5) * 2, P.y + .6 + Math.random(), P.z + (Math.random() - .5) * 2, { shape: 'streak', color: '#fff', size: .5, life: .3, a: .22, glow: .5, v: [-V.x * .4, -V.y * .3, -V.z * .4], rot: Math.PI / 2 });
     } else {
-      const k = wl > .05 ? 3.4 : .7; V.x = damp(V.x, wl > .05 ? wx * Math.max(top, sp * .92) : V.x, k, dt); V.z = damp(V.z, wl > .05 ? wz * Math.max(top, sp * .92) : V.z, k, dt); V.y -= (V.y > 0 ? (g.input.held('jump') || this.flung > 0 ? 22 : 40) : 27) * dt; V.y = Math.max(V.y, -30); this.airT += dt; this.coyote -= dt;
+      const k = wl > .05 ? 3.4 : .7; V.x = damp(V.x, wl > .05 ? wx * Math.max(top, sp * .92) : V.x, k, dt); V.z = damp(V.z, wl > .05 ? wz * Math.max(top, sp * .92) : V.z, k, dt); V.y -= (V.y > 0 ? (g.input.held('jump') || this.flung > 0 ? 22 : 40) : 27) * (g.stage?.grav ?? 1) * dt; V.y = Math.max(V.y, -30); this.airT += dt; this.coyote -= dt;
     }
     this.flung = Math.max(0, (this.flung || 0) - dt);
     if (jump) {
@@ -64,7 +64,7 @@ export class Player {
     if (!gliding) { const s2 = Math.hypot(V.x, V.z), was = this.yaw; if (wl > .1 && this.atk <= 0) this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), this.onGround ? 13 : 6, dt); this.turn = damp(this.turn, clamp(wrapAngle(this.yaw - was) / dt * .12 * clamp(s2 / 7), -1, 1), 9, dt); }
     this.stepOff = damp(this.stepOff, 0, 14, dt);
     // feet: sound, dust, splashes
-    if (this.onGround) { this.stepD += Math.hypot(V.x, V.z) * dt; if (this.stepD > (Math.hypot(V.x, V.z) > 8.6 ? 2.15 : 1.6)) { this.stepD = 0; this.surf = this.ground(w); g.audio.step(this.surf); if (wade > .04) g.fx.splash(P.x, w, P.z, .35); else if (this.runT > .8) g.fx.dust(P.x, P.y + .06, P.z, 2, this.dustC(), .22); } }
+    if (this.onGround) { this.stepD += Math.hypot(V.x, V.z) * dt; if (this.ice > .4) { if (this.stepD > 3.1) { this.stepD = 0; g.audio.skate(wl); } if (wl > .1 && Math.random() < dt * 16) g.fx.add(P.x, P.y + .06, P.z, { shape: 'dot', size: .07, life: .4, color: '#eafcff', a: .9, g: 7, v: [-V.x * .1 + (Math.random() - .5) * 2, 1.4, -V.z * .1 + (Math.random() - .5) * 2] }); } else if (this.stepD > (Math.hypot(V.x, V.z) > 8.6 ? 2.15 : 1.6)) { this.stepD = 0; this.surf = this.ground(w); g.audio.step(this.surf); if (wade > .04) g.fx.splash(P.x, w, P.z, .35); else if (this.runT > .8) g.fx.dust(P.x, P.y + .06, P.z, 2, this.dustC(), .22); } }
     if (this.onGround && this.on == null && P.y > .3) { this.safe.x = P.x; this.safe.y = P.y; this.safe.z = P.z; }
   }
   land(v) {
@@ -74,8 +74,8 @@ export class Player {
     const d = !g.stage && this.on && this.on.tag?.startsWith?.('pad') ? g.live.drums[+this.on.tag.slice(3)] : null; if (d) g.activities.drum(d, v); else g.audio.land(this.ground(g.sea.surface(P.x, P.z)), v);
     this.runT *= .7;
   }
-  ground(w) { const P = this.pos; if (w - P.y > .05) return 'water'; if (this.on) return /dock|wreck|house/.test(this.on.tag || '') ? 'wood' : this.on.tag === 'pad' ? 'wood' : 'stone'; if (P.y < .4) return P.y < -1 ? 'wet' : 'sand'; return this.g.ground.maskAt(P.x, P.z, 0) > .4 ? 'grass' : 'sand'; }
-  dustC() { const s = this.surf; return s === 'grass' ? '#b9cf86' : s === 'wood' ? '#d8bd92' : s === 'wet' ? '#a9b3a8' : s === 'stone' ? '#cfc8ba' : '#ecd9ab'; }
+  ground(w) { const P = this.pos; if (this.g.stage?.feel) return this.g.stage.feel(P, this.on); if (w - P.y > .05) return 'water'; if (this.on) return /dock|wreck|house/.test(this.on.tag || '') ? 'wood' : this.on.tag === 'pad' ? 'wood' : 'stone'; if (P.y < .4) return P.y < -1 ? 'wet' : 'sand'; return this.g.ground.maskAt(P.x, P.z, 0) > .4 ? 'grass' : 'sand'; }
+  dustC() { const s = this.surf; return s === 'grass' ? '#b9cf86' : s === 'wood' ? '#d8bd92' : s === 'wet' ? '#a9b3a8' : s === 'stone' ? '#cfc8ba' : s === 'snow' ? '#ffffff' : '#ecd9ab'; }
   toSwim() { const g = this.g, P = this.pos; if (this.state !== 'dive') { g.fx.splash(P.x, g.sea.surface(P.x, P.z), P.z, clamp(-this.vel.y * .12, .6, 1.8)); g.audio.splash(clamp(-this.vel.y / 14, .25, 1)); } this.state = 'swim'; this.onGround = false; this.vel.y = clamp(this.vel.y * .35, -5, 1); this.runT = 0; }
   doSwim(dt, wx, wz, wl, jump, live, w) {
     const g = this.g, P = this.pos, V = this.vel, sp = 5.0 + g.save.up.fins * .9; V.x = damp(V.x, wx * sp, 3.4, dt); V.z = damp(V.z, wz * sp, 3.4, dt); this.slide(dt, 4);
@@ -116,14 +116,14 @@ export class Player {
     if (this.pend != null) { this.pend -= dt; if (this.pend <= 0) { this.pend = null; g.strike(this.combo); } }
   }
   swing() {
-    if (this.atk > .10) return; const g = this.g; this.combo = this.comboT > 0 ? (this.combo + 1) % 3 : 0; const L = this.combo === 2 ? .52 : .34; this.atk = L; this.comboT = L + .38; this.pend = this.combo === 2 ? .2 : .11; g.audio.swing(this.combo); if (g.pearl.near()) { this.av.play('kick', .40); this.yaw = g.rig.yaw; this.pend = .14; if (Math.hypot(this.vel.x, this.vel.z) > 8.4) this.combo = 2; return; } this.av.play('hit' + this.combo, L);
+    if (this.atk > .10) return; const g = this.g; if (g.stage?.swing?.()) return; this.combo = this.comboT > 0 ? (this.combo + 1) % 3 : 0; const L = this.combo === 2 ? .52 : .34; this.atk = L; this.comboT = L + .38; this.pend = this.combo === 2 ? .2 : .11; g.audio.swing(this.combo); if (g.pearl.near()) { this.av.play('kick', .40); this.yaw = g.rig.yaw; this.pend = .14; if (Math.hypot(this.vel.x, this.vel.z) > 8.4) this.combo = 2; return; } this.av.play('hit' + this.combo, L);
     const t = g.nearFoe(3.6), a = t ? Math.atan2(t.x - this.pos.x, t.z - this.pos.z) : this.yaw; this.yaw = a; const k = this.combo === 2 ? 8.5 : 6; if (!t || Math.hypot(t.x - this.pos.x, t.z - this.pos.z) > 1.5) { this.vel.x = Math.sin(a) * k; this.vel.z = Math.cos(a) * k; } if (this.state === 'glide') this.state = 'air';
   }
   after(dt) {
     const g = this.g, P = this.pos, V = this.vel, sp = Math.hypot(V.x, V.z), m = this.mount; this.lift = 0;
-    let st = m ? m.pose : this.state, x = P.x, y = P.y + this.stepOff, z = P.z, yaw = this.yaw; if (this.fish) st = 'fish'; else if (this.sit && this.state === 'idle') st = 'sit'; if (this.state !== 'idle' || m) this.sit = false; if (sp > 1 || this.state !== 'idle') this.av.feel(null);
+    let st = m ? m.pose : this.state, x = P.x, y = P.y + this.stepOff, z = P.z, yaw = this.yaw; if (this.fish) st = 'fish'; else if (!m && this.ice > .4 && this.onGround && (st === 'run' || sp > .5) && this.atk <= 0) st = 'skate'; else if (this.sit && this.state === 'idle') st = 'sit'; if (this.state !== 'idle' || m) this.sit = false; if (sp > 1 || this.state !== 'idle') this.av.feel(null);
     const w = g.sea.surface(P.x, P.z); this.av.under = !m && w > P.y + 1.15 && this.state !== 'swim'; if (this.state === 'swim') this.av.wet = 1; this.av.mood = g.held || g.party ? 'joy' : null;
-    this.view = { x, y, z, yaw, state: st, speed: m ? m.speed : this.state === 'dive' ? V.length() : sp, vy: V.y, turn: m ? m.turn : this.turn, pitch: this.pitch, tug: this.fish?.tug || 0, reel: this.fish?.reel || 0, rope: this.fish ? null : g.hook.rope }; if (m?.extra) Object.assign(this.view, m.extra); this.av.update(dt, x, y, z, yaw, this.view);
+    this.view = { x, y, z, yaw, state: st, speed: m ? m.speed : this.state === 'dive' ? V.length() : sp, vy: V.y, turn: m ? m.turn : this.turn, pitch: this.pitch, tug: this.fish?.tug || 0, reel: this.fish?.reel || 0, rope: this.fish ? null : g.hook.rope }; if (st === 'skate') this.view.push = this.wl || 0; if (m?.extra) Object.assign(this.view, m.extra); this.av.update(dt, x, y, z, yaw, this.view);
     this.av.show(!(this.inv > 0 && Math.floor(this.t * 16) % 2) && (g.rig.cur > 1.6 || !!g.rig.cine));
     // the light in front of your face beats faster near buried treasure
     const o = this.av.orbAt, h = g.heat || 0; this.beat = (this.beat || 0) + dt * lerp(1.2, 13, h * h); const b = h > .03 ? .5 + .5 * Math.sin(this.beat * 2) : .5; this.av.orb.scale.setScalar(1 + h * b * .85); this.light.position.set(o.x + Math.sin(yaw) * .75, o.y + .75, o.z + Math.cos(yaw) * .75); this.light.color.copy(this.av.lureCol); this.light.intensity = (g.held ? .22 : 1) * (g.tide.dusk * 5 + (this.state === 'dive' ? 4.5 : 0)) * (.8 + b * .5 * (1 + h)); if (h > .55 && b > .97 && !this.pinged) { this.pinged = true; g.audio.ping(h); } if (b < .5) this.pinged = false;

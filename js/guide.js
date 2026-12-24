@@ -29,6 +29,13 @@ export const COACH = {
   trick: { t: 'Fly off the top, then press jump in the air', k: ['Space'], h: 'Fly off the top, then press Jump in the air', show: 'jump', ev: 'skytricks' },
   stall: { t: 'Pull back until the wave closes over you', k: ['S'], h: 'Thumb down until the wave closes over you', show: 'stick', dir: 'down', ok: g => g.stage?.tubeT > .5 },
   boost: { t: 'Your boost is full. Use it!', k: ['Q', 'or right click'], h: 'Your boost is full. Press Boost!', show: 'hit', ev: 'boosts' },
+  skate: { t: 'Ice is slippery. Push the new way early', k: ['W', 'A', 'D'], h: 'Ice is slippery. Push the new way early', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.ice > .4 && Math.hypot(g.player.vel.x, g.player.vel.z) > 5 ? dt : 0)) > 2.4 },
+  thin: { t: 'The ice cracks after one second. Keep running', k: ['W'], h: 'The ice cracks after one second. Keep running', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + dt) > 5 },
+  snow: { t: 'Throw a snowball', k: ['Q', 'or right click'], h: 'Look at a crab and press Throw', show: 'hit', ev: 'snowhits' },
+  herd: { t: 'Get behind a puffin and it runs the other way', k: ['W', 'A', 'S', 'D'], h: 'Get behind a puffin and it runs the other way', show: 'stick', ev: 'puffins' },
+  push: { t: 'Push one way and you slide until something stops you', k: ['W', 'A', 'S', 'D'], h: 'Push one way. You slide until something stops you', show: 'stick', ok: g => (g.levels.run?.stat.slides || 0) > 2 },
+  smash: { t: 'Hit the ice until it breaks', k: ['Q', 'or right click'], h: 'Press Hit until the ice breaks', show: 'hit', ev: 'frozen' },
+  warm: { t: 'Watch the warmth bar. Run to the next lamp', k: ['W'], h: 'Watch the warmth bar. Run to the next lamp', show: 'stick', ev: 'lamps' },
   throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Hook an urchin to throw it at a crab', show: 'hook', ev: 'urchins' },
 };
 

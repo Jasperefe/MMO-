@@ -22,6 +22,7 @@ export class Rig {
     const st = p.state, sp = Math.hypot(p.vel.x, p.vel.z), idle = performance.now() - I.lastLook > 1400; let d = 4.5, h = 1.46, tp = null, k = 0;
     if (p.mount) { d = p.mount.camD; h = p.mount.camH; k = p.mount.kind === 'boat' ? 1.5 : 1.7; tp = p.mount.kind === 'boat' ? .27 : .24; } else if (st === 'glide') { d = 6.0; k = 1.4; tp = .33; } else if (st === 'dive') d = 4.8; else if (st === 'zip') d = 6.2; else if (sp > 1) k = I.touch ? 1.5 : .75;
     if (g.pearl?.on && !p.mount) { d = Math.max(d, 6.6); h = 1.95; } if (g.boss?.fighting) { d = Math.max(d, 9.5); h = 2.2; }
+    const sc = g.stage?.cam; if (sc && !p.mount) { d = Math.max(d, sc.d); h = sc.h; }
     if (p.fish) { d = 6.4; h = 1.6; } const haul = g.haul?.pull >= 0; if (haul) { d = 7.4; h = 1.9; }
     // drift round behind the player when the mouse has been still for a while
     if (idle && k && sp > 1.5) { const to = Math.atan2(p.vel.x, p.vel.z), df = Math.abs(wrapAngle(to - this.yaw)); this.yaw = dampAngle(this.yaw, to, k * smooth(2.75, 1.6, df) * smooth(.02, .5, df + .1), dt); if (tp != null) this.pitch = damp(this.pitch, tp, .9, dt); }

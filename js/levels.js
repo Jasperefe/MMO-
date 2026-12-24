@@ -5,9 +5,10 @@ import { Clatter, Urchin, Cannon } from './crab.js';
 import { LEN } from './tide.js';
 import { stroll } from './way.js';
 import { SURF, SURFX } from './surflevels.js';
+import { ICE, ICEX } from './icelevels.js';
 import { clamp, lerp, rng } from './core.js';
 
-export const CHAPTERS = ['Washed ashore', 'The Turnabout', 'Wind and fire', 'Deep water', 'The Eye', 'Anchor Hollow', 'The moon', null, 'The giant wave'];
+export const CHAPTERS = ['Washed ashore', 'The Turnabout', 'Wind and fire', 'Deep water', 'The Eye', 'Anchor Hollow', 'The moon', null, 'The giant wave', 'The frozen sea'];
 const S1 = [26.4, 23.8, 222.6], S2 = [28.4, 38.3, 219], HOLE = [-80, -92], ARENA = [96, -58];
 const on = (g, p, h = 1.1) => [p[0], g.floorAt(p[0], p[1], p[3] ?? 60) + (p[2] ?? h), p[1]], sea = p => [p[0], p[2] ?? 1.1, p[1]];
 const P = g => g.player.pos, far = (g, x, z) => Math.hypot(P(g).x - x, P(g).z - z), spot = (g, x, z, near = 5, up = 2.4) => ({ x, y: g.floorAt(x, z, 60) + up, z, near });
@@ -164,9 +165,9 @@ export const LEVELS = [
     ], tip: 'Do not stop to fight. Run in long straight lines.' },
 ];
 
-LEVELS.push(...SURF);
+LEVELS.push(...SURF, ...ICE);
 // Levels beside the ladder: endless ones with a high score, and the secret ones
-export const EXTRA = [...SURFX];
+export const EXTRA = [...SURFX, ...ICEX];
 
 // Bowling: keep a couple of crabs and urchins about
 function L19(g, R, dt) { R.ft = (R.ft || 0) - dt; if (R.ft > 0 || g.mode !== 'play') return; R.ft = .7; let c = 0, u = 0; for (const f of g.foes) if (f instanceof Urchin) u++; else if (f.st !== 'dead') c++; const need = R.need - R.c; if (c < Math.min(need, R.many || 3)) ring(g, R, 13, 19, (x, z) => crabs(g, [[x, z, R.tier ?? 1]], 0)); if (u < 3) ring(g, R, 8, 13, (x, z) => { const q = new Urchin(g, x, z); q.keep = 1; g.foes.push(q); g.fx.dust(x, g.ground.at(x, z) + .2, z, 6, '#d9cba6', .4); }); }
