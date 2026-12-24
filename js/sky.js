@@ -33,7 +33,7 @@ export function makeSky() {
       vec4 m=moonAt(d); float mr=length(vec2(dot(d,uMoonX),dot(d,uMoonY)))/uMoonR;
       if(dot(d,uMoonDir)>0.){ float halo=exp(-max(mr-1.,0.)*2.1); c+=vec3(1.,.9,.72)*halo*mix(.05,.20,uDusk);
         float rg=smoothstep(.04,.0,abs(mr-1.30-.04*sin(uTime*.4)))*.07+smoothstep(.03,.0,abs(mr-1.62))*.03; c+=vec3(.8,.95,1.)*rg*uPull; }
-      c=mix(c,mix(c,m.yzw,mix(.5,1.,uDusk)),m.x);
+      c=mix(c,mix(c,m.yzw,mix(.5,1.,max(uDusk,uPull*.86))),m.x);
       // clouds on a slow wind, lit from the side the light is on
       if(d.y>.005){
         vec2 p=d.xz/(d.y+.14)*2.1+uTime*vec2(.012,.005);

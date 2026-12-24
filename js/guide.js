@@ -23,6 +23,12 @@ export const COACH = {
   sail: { t: 'Hold forward to fill the sail, steer left and right', k: ['W', 'A', 'D'], h: 'Thumb up to sail, left and right to steer', show: 'stick', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.mount?.speed > 6 ? dt : 0)) > 1.2 },
   fish: { t: 'Face the water and throw your line', k: ['F', 'or click'], h: 'Face the water and press Hook', show: 'hook', ok: g => !!g.player.fish },
   dive: { t: 'Dive down. Come up before your air runs out', k: ['C'], h: 'Hold Dive to go down. Watch your air', show: 'dive', ok: (g, c, dt) => (c.a = (c.a || 0) + (g.player.state === 'dive' ? dt : 0)) > 2 },
+  carve: { t: 'Left climbs the wave, right drops down it', k: ['A', 'D'], h: 'Thumb left to climb, right to drop', show: 'stick', dir: 'x', ok: (g, c, dt) => { const x = g.input.move()[0]; c[x < 0 ? 'l' : 'r'] = (c[x < 0 ? 'l' : 'r'] || 0) + (Math.abs(x) > .4 ? dt : 0); return c.l > .5 && c.r > .5; } },
+  hop: { t: 'Jump over the ropes', k: ['Space'], h: 'Press Jump over the ropes', show: 'jump', ev: 'hops' },
+  air: { t: 'Hold left all the way up and fly off the top', k: ['A'], h: 'Hold your thumb left and fly off the top', show: 'stick', dir: 'left', ev: 'airs' },
+  trick: { t: 'Fly off the top, then press jump in the air', k: ['Space'], h: 'Fly off the top, then press Jump in the air', show: 'jump', ev: 'skytricks' },
+  stall: { t: 'Pull back until the wave closes over you', k: ['S'], h: 'Thumb down until the wave closes over you', show: 'stick', dir: 'down', ok: g => g.stage?.tubeT > .5 },
+  boost: { t: 'Your boost is full. Use it!', k: ['Q', 'or right click'], h: 'Your boost is full. Press Boost!', show: 'hit', ev: 'boosts' },
   throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Hook an urchin to throw it at a crab', show: 'hook', ev: 'urchins' },
 };
 
@@ -41,7 +47,7 @@ export class Guide {
     const air = p.airborne && P.y - Math.max(g.ground.at(P.x, P.z), g.tide.level(P.x, P.z)) > 9 || p.state === 'zip' || p.mount?.kind === 'whale', want = A && !air && d > (A.near || 5) * .7 && (this.always && !off || this.left > 0) && ['play', 'talk'].includes(g.mode) && !g.race.on; this.a = damp(this.a, want ? 1 : 0, want ? 5 : 9, dt);
     if (want) {
       const mode = this.mode || (p.mount?.kind === 'boat' ? 'boat' : p.mount?.kind === 'crab' ? 'crab' : 'foot'); this.ask -= dt; if (this.path) { let o = 1e9; for (let i = 0; i < this.path.length; i++) { const q = this.path[i]; o = Math.min(o, Math.hypot(q[0] - P.x, q[2] - P.z)); } if (o > 9 && this.ask > .5) this.ask = .5; }
-      if (!this.job && this.ask <= 0) { const y = A.y != null ? Math.max(g.ground.at(A.x, A.z), Math.min(A.y - (A.up || 1.5), g.floorAt(A.x, A.z, A.y + .5))) : g.floorAt(A.x, A.z, 60); this.job = this.way.search({ x: P.x, y: p.mount ? p.mount.pos.y : P.y, z: P.z }, { x: A.x, y, z: A.z }, mode); this.jm = mode; this.ask = 5; }
+      if (!this.job && this.ask <= 0) { const y = A.y != null ? Math.max(g.ground.at(A.x, A.z), Math.min(A.y - (A.up || 1.5), g.floorAt(A.x, A.z, A.y + .5))) : g.floorAt(A.x, A.z, 60); const from = { x: P.x, y: p.mount ? p.mount.pos.y : P.y, z: P.z }, to = { x: A.x, y, z: A.z }; this.jm = mode; this.ask = 5; if (g.stage) this.path = stroll(g.stage.route(from, to), 1.5); else this.job = this.way.search(from, to, mode); }
     } if (this.job) { const t0 = performance.now(); for (;;) { const r = this.job.next(); if (r.done) { this.path = stroll(r.value, 1.5); this.job = null; break; } if (performance.now() - t0 > 2) break; } }
     let n = 0; if (this.path && this.a > .02) {
       const L = this.path; let k = 0, b = 1e9; for (let i = 0; i < L.length; i++) { const q = Math.hypot(L[i][0] - P.x, L[i][2] - P.z) + Math.abs(L[i][1] - P.y) * .4; if (q < b) { b = q; k = i; } } const boat = this.jm === 'boat', big = boat ? 2.5 : this.jm === 'crab' ? 1.7 : 1, st = boat ? 3.6 : this.jm === 'crab' ? 2.5 : 1.7; this.run = (this.run + dt * 1.5) % 1;

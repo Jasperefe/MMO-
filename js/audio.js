@@ -1,5 +1,6 @@
 // All sound is made here as it plays: the sea, the wind, every hit and splash, and the music.
 import { clamp, lerp, damp, smooth, pick } from './core.js';
+import { SONGS } from './songs.js';
 
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 export class Audio {
@@ -78,6 +79,7 @@ export class Audio {
 
   update(dt) {
     if (!this.ok) return; const g = this.g, c = this.c, T = g.tide, p = g.player.pos, cam = g.cam.position, t = c.currentTime, set = (q, v, k = .25) => q.setTargetAtTime(v, t, k), lvl = T.level(cam.x, cam.z), dep = lvl - g.ground.at(p.x, p.z), un = cam.y < g.sea.surface(cam.x, cam.z), alt = clamp((cam.y - lvl) / 40), near = dep > .3 ? 1 : smooth(26, 2, g.shoreD || 30), sp = g.player.vel.length();
+    if (g.stage?.hear) { g.stage.hear(this, set, dt); this.mwetV = T.dusk; this.play(); return; }
     const wv = .55 + .45 * Math.sin(t * .8) * Math.sin(t * .31 + 1); set(this.surf.v.gain, un ? .02 : .19 * near * wv * (1 - alt * .8), .5); set(this.wash.v.gain, un ? 0 : .055 * near * (.4 + .6 * Math.max(0, Math.sin(t * .8 - .6))) * (1 - alt), .5); set(this.under.v.gain, un ? .5 : 0, .1); set(this.wind.v.gain, un ? 0 : .02 + alt * .15 + T.dusk * .025, .6); set(this.wind.F.frequency, 340 + alt * 380 + Math.sin(t * .4) * 90, .8); set(this.rush.v.gain, un ? 0 : clamp((sp - 8) / 20) * .32, .12); set(this.rush.F.frequency, 500 + sp * 45, .15);
     const w = T.phase === 3 ? smooth(150, 6, Math.abs(Math.hypot(p.x, p.z) - T.front)) * (T.front > 2 ? 1 : .2) : T.phase === 1 ? .16 * smooth(0, 4, T.t) * smooth(34, 20, T.t) : 0; set(this.roar.v.gain, w * 1.5 * (un ? .5 : 1), .3); set(this.roar.F.frequency, 180 + w * 700, .3);
     this.gullT -= dt; if (this.gullT < 0) { this.gullT = 4 + Math.random() * 9; if (!un && T.dusk < .4 && p.y > -3) { const f = 1150 + Math.random() * 350, n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) this.tone({ t: t + i * .24, f: f * 1.15, f2: f * .74, v: .022, a: .03, d: .19, type: 'sawtooth', lp: 2600, wet: .8, bus: this.amb }); } }
@@ -86,8 +88,8 @@ export class Audio {
   // ---- music ----
   // The Ring's tune, in D. By day it is a kalimba walk; at dusk the same tune slows down and turns to B minor.
   play() {
-    const c = this.c, g = this.g, S = this.song || (g.jam > .3 ? 'jam' : 'walk'), dusk = g.tide.dusk, bpm = S === 'boss' ? 140 : S === 'race' ? 148 : S === 'jam' ? 116 : S === 'end' ? 80 : lerp(92, 74, smooth(.3, .8, dusk)), s16 = 60 / bpm / 4; if (this.next < c.currentTime - .5) this.next = c.currentTime + .05;
-    while (this.next < c.currentTime + .16) { this.beat(S, this.step16, this.next, s16, dusk); this.next += s16; this.step16 = (this.step16 + 1) % 512; }
+    const c = this.c, g = this.g, S = this.song || (g.jam > .3 ? 'jam' : 'walk'), dusk = g.tide.dusk, own = SONGS[S], bpm = own ? own.bpm : S === 'boss' ? 140 : S === 'race' ? 148 : S === 'jam' ? 116 : S === 'end' ? 80 : lerp(92, 74, smooth(.3, .8, dusk)), s16 = 60 / bpm / 4; if (this.next < c.currentTime - .5) this.next = c.currentTime + .05;
+    while (this.next < c.currentTime + .16) { own ? own.beat(this, this.step16, this.next, s16) : this.beat(S, this.step16, this.next, s16, dusk); this.next += s16; this.step16 = (this.step16 + 1) % 512; }
   }
   beat(S, n, t, s, dusk) {
     const b = this.mus, i = n % 16, bar = (n >> 4), P = (m, v, q = 0) => this.pluck(m, v, t + q, b, .55), kick = v => this.tone({ t, f: 120, f2: 45, v, d: .2, bus: b }), hat = v => this.noise({ t, f: 7000, v, d: .03, q: .6, bus: b }), tom = (f, v) => { this.tone({ t, f, f2: f * .55, v, d: .24, bus: b, wet: .3 }); };

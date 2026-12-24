@@ -21,15 +21,15 @@ export const U = {
   uZen: { value: C('#000') }, uMid: { value: C('#000') }, uHor: { value: C('#000') }, uGnd: { value: C('#000') },
   uDeep: { value: C('#000') }, uShal: { value: C('#000') }, uFog: { value: .002 }, uCloudL: { value: C('#000') }, uCloudD: { value: C('#000') },
   uHgt: { value: null }, uNrm: { value: null }, uMask: { value: null }, uNoi: { value: null }, uWatN: { value: null },
-  uPlayer: { value: V3(0, 0, 0) }, uCamP: { value: V3(0, 0, 0) }, uFlash: { value: 0 }, uAurora: { value: 0 },
+  uPlayer: { value: V3(0, 0, 0) }, uCamP: { value: V3(0, 0, 0) }, uFlash: { value: 0 }, uAurora: { value: 0 }, uWld: { value: 1 / SIZE }, uWake: { value: 0 }, uStg: { value: new THREE.Vector4(0, -1e4, 0, 0) },
 };
 
 export const COMMON = /* glsl */`
-uniform float uTime,uDusk,uPull,uUnder,uMoonR,uFog,uFlash,uAurora;
+uniform float uTime,uWld,uWake,uDusk,uPull,uUnder,uMoonR,uFog,uFlash,uAurora;
 uniform vec3 uSunDir,uSunCol,uMoonDir,uMoonX,uMoonY,uLightDir,uLightCol,uZen,uMid,uHor,uGnd,uDeep,uShal,uCloudL,uCloudD,uPlayer,uCamP;
 uniform sampler2D uHgt,uNrm,uMask,uNoi,uWatN;
 ${TIDE_GLSL}${WAVES_GLSL}
-#define W2UV(p) ((p)/${SIZE.toFixed(1)}+.5)
+#define W2UV(p) ((p)*uWld+.5)
 vec3 whiteLit(){ return uLightCol*.60+uMid*.28+uHor*.36; }
 float groundAt(vec2 p){ return texture2D(uHgt,W2UV(p)).r; }
 vec3 skyAt(vec3 d){
@@ -57,6 +57,8 @@ vec4 moonAt(vec3 d){
   c*=1.-.09*smoothstep(.15,.03,pit2);
   c*=mix(.66,1.06,pow(z,.45)); 
   c=mix(c,vec3(1.,.985,.93)*1.25,smoothstep(.55,1.,dot(normalize(vec3(p,z)),normalize(vec3(-.55,.5,.35))))*.35);
+  // something in there opens its eyes
+  if(uWake>.001){ float cy=-.16+.10*p.x*p.x, w=uWake*.125*sqrt(max(1.-p.x*p.x*1.9,0.)), g=abs(p.y-cy); float in1=smoothstep(w+.012,w-.012,g)*step(.002,w); vec3 dk=vec3(.05,.07,.12); for(int i=0;i<2;i++){ vec2 e=p-vec2(i==0?-.27:.27,cy+.01*sin(uTime*2.)); float r2=length(e*vec2(1.,1.15)); dk=mix(dk,vec3(1.9,1.35,.55),smoothstep(.115,.095,r2)); dk=mix(dk,vec3(.10,.05,.10),smoothstep(.055,.040,length(e-vec2(.012*sin(uTime*1.3),.0)))); dk+=vec3(.9,.55,.2)*exp(-r2*9.)*.35; } c=mix(c*(1.-.45*smoothstep(w+.09,w,g)*step(.002,w)),dk,in1); }
   return vec4(a,c*mix(.85,.90,uDusk));
 }
 float caustic(vec2 p){
@@ -181,7 +183,12 @@ export function makeTextures(ground, aniso) {
 }
 
 // ---- time of day ----
-const tmp = new THREE.Color();
+const _fc = new THREE.Color(), COLS = ['zen', 'mid', 'hor', 'gnd', 'sun', 'amb', 'ambG', 'deep', 'shal', 'cloudL', 'cloudD'], NUMS = ['sunI', 'ambI', 'fog', 'exp', 'sat'], PAIRS = [['uZen', 'zen'], ['uMid', 'mid'], ['uHor', 'hor'], ['uGnd', 'gnd'], ['uDeep', 'deep'], ['uShal', 'shal'], ['uCloudL', 'cloudL'], ['uCloudD', 'cloudD']];
+function blend(o, a, b, t) { for (const k of COLS) (o[k] ||= new THREE.Color()).copy(a[k]).lerp(b[k], t); for (const k of NUMS) o[k] = lerp(a[k], b[k], t); return o; }
+// The look of a stage: say what is different from bright day (0), golden hour (1) or moonlight (2)
+export function look(base, o = {}) { const K = KEYS[base], r = { dusk: base / 2, pull: 1, sunAt: [-1.8, .5], moonAt: [2.9, .35], moonR: .12, day: base < 2 ? 1 : 0, byMoon: base === 2, fill: C(base === 2 ? '#ff855c' : '#8cbfff'), fillI: .6, fillAt: [.7, .35, .75], ...K, ...o }; for (const k of [...COLS, 'fill']) r[k] = C(r[k]); return r; }
+const LN = ['dusk', 'pull', 'moonR', 'day', 'fillI', ...NUMS];
+export function mixLook(o, a, b, t) { blend(o, a, b, t); (o.fill ||= new THREE.Color()).copy(a.fill).lerp(b.fill, t); for (const k of LN) o[k] = lerp(a[k], b[k], t); for (const k of ['sunAt', 'moonAt', 'fillAt']) o[k] = a[k].map((v, i) => lerp(v, b[k][i], t)); o.byMoon = t < .5 ? a.byMoon : b.byMoon; o.lightAt = a.lightAt && b.lightAt ? a.lightAt.map((v, i) => lerp(v, b.lightAt[i], t)) : (t < .5 ? a : b).lightAt; return o; }
 export class Air {
   constructor(scene) {
     this.sun = new THREE.DirectionalLight('#fff', 3); this.hemi = new THREE.HemisphereLight('#fff', '#fff', 1); this.fill = new THREE.DirectionalLight('#ffb48c', 0);
@@ -189,28 +196,26 @@ export class Air {
     this.span(46); scene.add(this.sun, this.sun.target, this.hemi, this.fill); this.expo = 1; this.sat = 1;
   }
   span(r) { const c = this.sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 260; c.updateProjectionMatrix(); this.r = r; }
-  update(tide, focus) {
-    const d = tide.dusk, a = d < .5 ? KEYS[0] : KEYS[1], b = d < .5 ? KEYS[1] : KEYS[2], t = d < .5 ? d * 2 : d * 2 - 1;
-    const mix = (u, k) => u.value.copy(a[k]).lerp(b[k], t);
-    mix(U.uZen, 'zen'); mix(U.uMid, 'mid'); mix(U.uHor, 'hor'); mix(U.uGnd, 'gnd'); mix(U.uDeep, 'deep'); mix(U.uShal, 'shal'); mix(U.uCloudL, 'cloudL'); mix(U.uCloudD, 'cloudD');
-    U.uFog.value = lerp(a.fog, b.fog, t); this.expo = lerp(a.exp, b.exp, t); this.sat = lerp(a.sat, b.sat, t);
-    U.uDusk.value = d; U.uPull.value = tide.pull; U.uTide.value.set(tide.phase, tide.t);
+  // What the sky, the sea and the light look like at this moment of the tide
+  now(tide) {
+    const d = tide.dusk, a = d < .5 ? KEYS[0] : KEYS[1], b = d < .5 ? KEYS[1] : KEYS[2], t = d < .5 ? d * 2 : d * 2 - 1, o = blend(this._n ||= {}, a, b, t);
     // the sun slides down in the west while the moon swells in the north
-    const el = lerp(.86, -.22, smooth(0, .8, d)), az = lerp(-1.95, -1.72, d);
-    U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    const me = lerp(.66, .345, tide.pull), ma = lerp(2.7, 2.93, tide.pull); // measured from south, so this is just east of north
-    const M = U.uMoonDir.value.set(Math.sin(ma) * Math.cos(me), Math.sin(me), Math.cos(ma) * Math.cos(me));
-    U.uMoonX.value.set(0, 1, 0).cross(M).normalize(); U.uMoonY.value.crossVectors(M, U.uMoonX.value);
-    U.uMoonR.value = lerp(.045, .215, tide.pull);
+    o.dusk = d; o.pull = tide.pull; o.sunAt = [lerp(-1.95, -1.72, d), lerp(.86, -.22, smooth(0, .8, d))];
+    o.moonAt = [lerp(2.7, 2.93, tide.pull), lerp(.66, .345, tide.pull)]; o.moonR = lerp(.045, .215, tide.pull); // measured from south, so this is just east of north
     // one shadow-casting light, handed from sun to moon while both are faint
-    const day = smooth(.56, .30, d), nite = smooth(.56, .86, d), L = U.uLightDir.value;
-    if (d < .56) L.copy(U.uSunDir.value).setY(Math.max(U.uSunDir.value.y, .22)); else L.copy(M).setY(M.y + .42);
-    L.normalize(); tmp.copy(a.sun).lerp(b.sun, t);
-    this.sun.color.copy(tmp); this.sun.intensity = lerp(a.sunI, b.sunI, t) * Math.max(day, nite, .04);
-    U.uSunCol.value.copy(tmp).multiplyScalar(day); U.uLightCol.value.copy(tmp).multiplyScalar(this.sun.intensity / Math.PI);
-    this.hemi.color.copy(a.amb).lerp(b.amb, t); this.hemi.groundColor.copy(a.ambG).lerp(b.ambG, t); this.hemi.intensity = lerp(a.ambI, b.ambI, t);
+    o.day = smooth(.56, .30, d); o.sunI *= Math.max(o.day, smooth(.56, .86, d), .04); o.byMoon = d >= .56; o.fill = _fc.setRGB(lerp(.55, 1, d), lerp(.75, .52, d), lerp(1, .36, d)); o.fillI = lerp(.45, 1.15, d); o.fillAt = [lerp(.7, -.55, d), lerp(.35, .28, d), .75]; return o;
+  }
+  update(tide, focus) {
+    const o = this.look || this.now(tide); U.uTide.value.set(tide.phase, tide.t);
+    for (const [u, k] of PAIRS) U[u].value.copy(o[k]); U.uFog.value = o.fog; this.expo = o.exp; this.sat = o.sat; U.uDusk.value = o.dusk; U.uPull.value = o.pull ?? 1;
+    { const [az, el] = o.sunAt; U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); } const [ma, me] = o.moonAt, M = U.uMoonDir.value.set(Math.sin(ma) * Math.cos(me), Math.sin(me), Math.cos(ma) * Math.cos(me));
+    U.uMoonX.value.set(0, 1, 0).cross(M).normalize(); U.uMoonY.value.crossVectors(M, U.uMoonX.value); U.uMoonR.value = o.moonR;
+    const day = o.day ?? 1, L = U.uLightDir.value; if (o.lightAt) L.set(...o.lightAt); else if (!o.byMoon) L.copy(U.uSunDir.value).setY(Math.max(U.uSunDir.value.y, .22)); else L.copy(M).setY(M.y + .42);
+    L.normalize(); this.sun.color.copy(o.sun); this.sun.intensity = o.sunI;
+    U.uSunCol.value.copy(o.sun).multiplyScalar(day); U.uLightCol.value.copy(o.sun).multiplyScalar(this.sun.intensity / Math.PI);
+    this.hemi.color.copy(o.amb); this.hemi.groundColor.copy(o.ambG); this.hemi.intensity = o.ambI;
     // a soft second light: the last of the sunset on the side the moon does not reach
-    this.fill.color.setRGB(lerp(.55, 1, d), lerp(.75, .52, d), lerp(1, .36, d)); this.fill.intensity = lerp(.45, 1.15, d); this.fill.position.set(lerp(.7, -.55, d), lerp(.35, .28, d), .75);
+    this.fill.color.copy(o.fill); this.fill.intensity = o.fillI; this.fill.position.set(...o.fillAt);
     // keep the shadow box on the player, moved in whole texels so edges do not crawl
     const px = this.r * 2 / this.sun.shadow.mapSize.x, s = this.sun, q = this._q ||= new THREE.Quaternion(), v = this._v ||= new THREE.Vector3(), m = this._m ||= new THREE.Matrix4();
     m.lookAt(L, v.set(0, 0, 0), s.up); q.setFromRotationMatrix(m); v.copy(focus).applyQuaternion(q.clone().invert());

@@ -131,5 +131,5 @@ export class Kit {
 
 // Quick one-off model
 // remembers which of its parts are solid, so every copy of it can be solid too
-class Shape { constructor() { this.l = []; } box(M, w, h, d, t) { this.l.push(['box', M, w, h, d, t]); } cyl(M, r, h, t) { this.l.push(['cyl', M, r, h, t]); } dome(M, a, b, c, t) { this.l.push(['dome', M, a, b, c, t]); } bar(a, b, r, t) { this.l.push(['bar', a, b, r, t]); } }
+class Shape { constructor() { this.l = []; } bounds() { } box(M, w, h, d, t) { this.l.push(['box', M, w, h, d, t]); } cyl(M, r, h, t) { this.l.push(['cyl', M, r, h, t]); } dome(M, a, b, c, t) { this.l.push(['dome', M, a, b, c, t]); } bar(a, b, r, t) { this.l.push(['bar', a, b, r, t]); } }
 export const model = (fn, seed = 1, lod = 1) => { const q = new Shape(), k = new Kit(seed, q); k.lod = lod; fn(k); const g = k.build(); if (q.l.length) g.userData.hits = q.l; return g; };

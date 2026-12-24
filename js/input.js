@@ -11,7 +11,7 @@ export class Input {
     addEventListener('blur', () => { this.keys.clear(); for (const k in this.down) this.release(k); this.stick = [0, 0]; });
     let drag = null;
     el.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch' || !this.on) return; this.any?.('mouse');
+      if (e.pointerType === 'touch' || !this.on) return; this.any?.('mouse'); this.hit.tap = true;
       if (this.locked) { this.press(e.button === 2 ? 'hit' : 'hook'); return; }
       drag = { x: e.clientX, y: e.clientY, m: 0, b: e.button, t: e.timeStamp }; el.setPointerCapture?.(e.pointerId);
       this.grab(true);

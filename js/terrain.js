@@ -1,6 +1,6 @@
 // The ground you see: 144 tiles that lose detail with distance, painted entirely in the shader.
 import * as THREE from 'three';
-import { N, STEP, HALF } from './world.js';
+import { N as N0, STEP as STEP0, HALF as HALF0 } from './world.js';
 import { patch } from './gfx.js';
 
 const C = h => new THREE.Color(h), Cs = a => ({ value: a.map(C) });
@@ -63,8 +63,8 @@ vec3 paint(vec3 w,vec3 N0){
   col*=mix(1.,.66,gWet*smoothstep(.4,-.3,w.y)); col=mix(col,col*vec3(.55,.62,.66),gPud*.75);
   return col;
 }`;
-export function makeTerrain(ground) {
-  const mat = patch(new THREE.MeshLambertMaterial({ color: '#fff' }), {
+export function makeTerrain(ground, own) {
+  const [N, STEP, HALF] = ground.dim || [N0, STEP0, HALF0], mat = own || patch(new THREE.MeshLambertMaterial({ color: '#fff' }), {
     key: 'land', uniforms: PAL, fhead: FHEAD,
     // `normal` is not ready yet when colour is worked out, so read the vertex normal back into world space
     color: 'diffuseColor.rgb=paint(vW,normalize(inverseTransformDirection(normalize(vNormal),viewMatrix)));',
@@ -106,7 +106,7 @@ export function makeTerrain(ground) {
     };
     for (let j = 0; j <= cells; j++) for (let i = 0; i <= cells; i++) put(ci * cells + i, cj * cells + j, 0);
     for (let e = 0; e < 4; e++) for (let k = 0; k <= cells; k++) put(ci * cells + (e < 2 ? k : e === 2 ? 0 : cells), cj * cells + (e === 0 ? 0 : e === 1 ? cells : k), 2.5);
-    if (hi < -46.5) continue;
+    if (hi < (ground.floor ?? -46.5)) continue;
     const P = new THREE.BufferAttribute(pos, 3), Q = new THREE.BufferAttribute(nor, 3);
     const box = new THREE.Box3(new THREE.Vector3(pos[0], lo, pos[2]), new THREE.Vector3(pos[0] + cells * STEP, hi, pos[2] + cells * STEP)), ball = box.getBoundingSphere(new THREE.Sphere());
     const lod = idx.map(ix => { const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('normal', Q); g.setIndex(ix); g.boundingSphere = ball; g.boundingBox = box; return g; });

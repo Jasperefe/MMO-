@@ -14,11 +14,11 @@ export class Player {
   place(x, z, yaw, y) { this.pos.set(x, y ?? this.g.floorAt(x, z, 99), z); this.vel.set(0, 0, 0); if (yaw != null) this.yaw = yaw; this.state = 'idle'; this.onGround = true; this.mount = null; this.fish = null; this.stepOff = 0; this.g.rig.ready = false; }
   floor(pad = 0) { const g = this.g, t = g.ground.at(this.pos.x, this.pos.z), s = g.solids.floor(this.pos.x, this.pos.z, this.pos.y + STEP, pad); this.on = s > t ? g.solids.hit : null; return Math.max(t, s); }
   hurt(n, x, z, k = 7) {
-    if (this.inv > 0 || this.state === 'swept' || this.g.mode !== 'play') return false; const g = this.g; this.inv = 1.15; this.calm = 0; this.hp = Math.max(0, this.hp - n); const a = Math.atan2(this.pos.x - x, this.pos.z - z); if (this.mount) g.dismount(); if (this.fish) g.fishing.stop(); this.vel.set(Math.sin(a) * k, 5, Math.cos(a) * k); this.onGround = false; this.state = 'air'; this.av.play('hurt', .45); this.av.sq.v = 5; g.rig.bump(.7); g.post.hurt = .8; g.audio.hurt(); g.fx.burst(this.pos.x, this.pos.y + .8, this.pos.z, 9, { shape: 'star', color: '#ff9a8a', size: .2, speed: 4, life: .4, glow: 1 }); g.ui.hearts();
+    if (this.inv > 0 || this.state === 'swept' || this.g.mode !== 'play') return false; const g = this.g; if (g.stage?.shield?.(x, z)) return false; if (this.mount?.hurt) return this.mount.hurt(n, x, z); this.inv = 1.15; this.calm = 0; this.hp = Math.max(0, this.hp - n); const a = Math.atan2(this.pos.x - x, this.pos.z - z); if (this.mount) g.dismount(); if (this.fish) g.fishing.stop(); this.vel.set(Math.sin(a) * k, 5, Math.cos(a) * k); this.onGround = false; this.state = 'air'; this.av.play('hurt', .45); this.av.sq.v = 5; g.rig.bump(.7); g.post.hurt = .8; g.audio.hurt(); g.fx.burst(this.pos.x, this.pos.y + .8, this.pos.z, 9, { shape: 'star', color: '#ff9a8a', size: .2, speed: 4, life: .4, glow: 1 }); g.ui.hearts();
     g.levels.hit(n); if (this.hp <= 0) g.faint(); return true;
   }
   update(dt) {
-    const g = this.g, I = g.input, P = this.pos, V = this.vel; this.t += dt; this.inv = Math.max(0, this.inv - dt); this.busy = Math.max(0, this.busy - dt); this.calm += dt; if (this.calm > 6 && this.hp < this.maxHp) { this.calm = 3; this.hp++; g.ui.hearts(); }
+    const g = this.g, I = g.input, P = this.pos, V = this.vel; this.t += dt; this.inv = Math.max(0, this.inv - dt); this.busy = Math.max(0, this.busy - dt); this.calm += dt; if (this.calm > 6 && this.hp < this.maxHp) { this.calm = g.stage ? -1 : 3; this.hp++; g.ui.hearts(); }
     const live = g.mode === 'play' && !this.frozen, [mx, my] = live ? I.move() : [0, 0], cy = g.rig.yaw, fx = Math.sin(cy), fz = Math.cos(cy), wx = fx * my - fz * mx, wz = fz * my + fx * mx, wl = Math.min(1, Math.hypot(wx, wz));
     if (live && I.took('jump')) this.buf = .14; this.buf -= dt; const jump = this.buf > 0;
     if (this.mount) { this.mount.drive(dt, mx, my, live, jump, wx, wz); if (jump) this.buf = 0; this.after(dt); return; }
@@ -27,7 +27,7 @@ export class Player {
     if (st === 'swept') this.doSwept(dt, w); else if (st === 'zip') this.doZip(dt, jump); else if (st === 'dive') this.doDive(dt, mx, my, live, w); else if (st === 'swim') this.doSwim(dt, wx, wz, wl, jump, live, w); else this.doLand(dt, wx, wz, wl, jump, live, w, my);
     // walls
     if (this.state !== 'zip') { const bx = P.x, bz = P.z, h = g.solids.push(P, R, P.y + (this.onGround ? STEP * .95 : .25), P.y + H); if (h) { const nx = P.x - bx, nz = P.z - bz, l = Math.hypot(nx, nz); if (l > 1e-4) { const d = (V.x * nx + V.z * nz) / l; if (d < 0) { V.x -= nx / l * d; V.z -= nz / l * d; } } } if (V.y > 0) { const rf = g.solids.roof(P.x, P.z, P.y + H * .6); if (P.y + H > rf) { P.y = rf - H; V.y = Math.min(V.y, 0); } } }
-    const r = Math.hypot(P.x, P.z); if (r > 392) { P.x *= 392 / r; P.z *= 392 / r; }
+    if (g.stage) g.stage.bound?.(P, V); else { const r = Math.hypot(P.x, P.z); if (r > 392) { P.x *= 392 / r; P.z *= 392 / r; } }
     if (live) this.actions(dt);
     this.after(dt);
   }
@@ -69,9 +69,9 @@ export class Player {
   }
   land(v) {
     const g = this.g, P = this.pos; this.bounced = false; this.av.sq.x = clamp(1 - v * .022, .62, .95); if (v > 7) { g.fx.dust(P.x, P.y + .1, P.z, Math.min(14, v | 0), this.dustC(), .34); if (v > 16) g.rig.bump(.35); }
-    const pad = g.live.bounce.find(b => Math.hypot(P.x - b.x, P.z - b.z) < b.r && Math.abs(this.floor() - b.y) < 1.2 || (Math.hypot(P.x - b.x, P.z - b.z) < b.r && Math.abs(P.y - b.y) < .7));
+    const pad = (g.stage ? g.stage.pads || [] : g.live.bounce).find(b => Math.hypot(P.x - b.x, P.z - b.z) < b.r && Math.abs(this.floor() - b.y) < 1.2 || (Math.hypot(P.x - b.x, P.z - b.z) < b.r && Math.abs(P.y - b.y) < .7));
     if (pad) { this.vel.y = 17.5 + g.save.up.boots * .4; this.flung = .8; this.airT = .2; this.state = 'air'; this.onGround = false; this.bounced = true; pad.s = 1; g.audio.drum(pad.n); g.fx.ringPulse(P.x, pad.y + .1, P.z, '#ffe9c4', 1.2); g.stat('bounces'); return; }
-    const d = this.on && this.on.tag?.startsWith?.('pad') ? g.live.drums[+this.on.tag.slice(3)] : null; if (d) g.activities.drum(d, v); else g.audio.land(this.ground(g.sea.surface(P.x, P.z)), v);
+    const d = !g.stage && this.on && this.on.tag?.startsWith?.('pad') ? g.live.drums[+this.on.tag.slice(3)] : null; if (d) g.activities.drum(d, v); else g.audio.land(this.ground(g.sea.surface(P.x, P.z)), v);
     this.runT *= .7;
   }
   ground(w) { const P = this.pos; if (w - P.y > .05) return 'water'; if (this.on) return /dock|wreck|house/.test(this.on.tag || '') ? 'wood' : this.on.tag === 'pad' ? 'wood' : 'stone'; if (P.y < .4) return P.y < -1 ? 'wet' : 'sand'; return this.g.ground.maskAt(P.x, P.z, 0) > .4 ? 'grass' : 'sand'; }
@@ -123,7 +123,7 @@ export class Player {
     const g = this.g, P = this.pos, V = this.vel, sp = Math.hypot(V.x, V.z), m = this.mount; this.lift = 0;
     let st = m ? m.pose : this.state, x = P.x, y = P.y + this.stepOff, z = P.z, yaw = this.yaw; if (this.fish) st = 'fish'; else if (this.sit && this.state === 'idle') st = 'sit'; if (this.state !== 'idle' || m) this.sit = false; if (sp > 1 || this.state !== 'idle') this.av.feel(null);
     const w = g.sea.surface(P.x, P.z); this.av.under = !m && w > P.y + 1.15 && this.state !== 'swim'; if (this.state === 'swim') this.av.wet = 1; this.av.mood = g.held || g.party ? 'joy' : null;
-    this.view = { x, y, z, yaw, state: st, speed: m ? m.speed : this.state === 'dive' ? V.length() : sp, vy: V.y, turn: m ? m.turn : this.turn, pitch: this.pitch, tug: this.fish?.tug || 0, reel: this.fish?.reel || 0, rope: this.fish ? null : g.hook.rope }; this.av.update(dt, x, y, z, yaw, this.view);
+    this.view = { x, y, z, yaw, state: st, speed: m ? m.speed : this.state === 'dive' ? V.length() : sp, vy: V.y, turn: m ? m.turn : this.turn, pitch: this.pitch, tug: this.fish?.tug || 0, reel: this.fish?.reel || 0, rope: this.fish ? null : g.hook.rope }; if (m?.extra) Object.assign(this.view, m.extra); this.av.update(dt, x, y, z, yaw, this.view);
     this.av.show(!(this.inv > 0 && Math.floor(this.t * 16) % 2) && (g.rig.cur > 1.6 || !!g.rig.cine));
     // the light in front of your face beats faster near buried treasure
     const o = this.av.orbAt, h = g.heat || 0; this.beat = (this.beat || 0) + dt * lerp(1.2, 13, h * h); const b = h > .03 ? .5 + .5 * Math.sin(this.beat * 2) : .5; this.av.orb.scale.setScalar(1 + h * b * .85); this.light.position.set(o.x + Math.sin(yaw) * .75, o.y + .75, o.z + Math.cos(yaw) * .75); this.light.color.copy(this.av.lureCol); this.light.intensity = (g.held ? .22 : 1) * (g.tide.dusk * 5 + (this.state === 'dive' ? 4.5 : 0)) * (.8 + b * .5 * (1 + h)); if (h > .55 && b > .97 && !this.pinged) { this.pinged = true; g.audio.ping(h); } if (b < .5) this.pinged = false;

@@ -18,10 +18,10 @@ export class Hook {
   get has() { return this.g.save.flags.hook; }
   update(dt) {
     const g = this.g, p = g.player, I = g.input; this.cool -= dt; this.scan -= dt; const t = g.time, M = _M; for (const a of this.anch) { _q.setFromAxisAngle(_u, t * .9 + a.i); _s.setScalar(this.target === a ? 1.35 + Math.sin(t * 9) * .08 : 1); M.compose(a.pos, _q, _s); this.stones.setMatrixAt(a.i, M); } this.stones.instanceMatrix.needsUpdate = true;
-    const can = this.has && g.mode === 'play' && !p.frozen && p.state !== 'swept' && !p.fish;
+    const can = this.has && !g.stage?.bare && g.mode === 'play' && !p.frozen && p.state !== 'swept' && !p.fish;
     if (this.scan <= 0) { this.scan = .05; this.target = can && !this.fly ? this.find() : null; } g.ui.reticle(can && !this.fly ? this.target : null);
     if (can && !this.fly && this.cool <= 0 && I.took('hook')) this.throw();
-    const f = this.fly; p.av.crescent && (p.av.crescent.visible = !f && !!this.has); if (p.av.hookG) p.av.hookG.visible = !!this.has && !g.looking; this.head.visible = !!f; if (!f) return;
+    const f = this.fly; p.av.crescent && (p.av.crescent.visible = !f && !!this.has); if (p.av.hookG) p.av.hookG.visible = !!this.has && !g.looking && !g.stage?.bare; this.head.visible = !!f; if (!f) return;
     f.t += dt; p.av.ropePos(this.hand); if (f.mode === 'out') { if (f.o) f.to.set(f.o.x, f.o.y, f.o.z); const L = this.hand.distanceTo(f.to), d = Math.max(.07, L / 62); f.u += dt / d; if (f.t > .1) this.tip.lerpVectors(this.hand, f.to, clamp(f.u - .1 / d * 0)); else this.tip.copy(this.hand); if (f.u >= 1) this.land(); }
     else if (f.mode === 'held') { f.h = (f.h || 0) + dt; if (f.o?.kind === 'zip' ? p.state !== 'zip' : f.h > .7 && !f.o?.keep) return this.end(); if (f.o) this.tip.set(f.o.x, f.o.y, f.o.z); else this.tip.copy(f.to); }
     else { f.u += dt / .16; this.tip.lerpVectors(f.from, this.hand, clamp(f.u)); if (f.u >= 1) { this.fly = null; this.cool = .05; } }

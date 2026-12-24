@@ -4,9 +4,10 @@ import { Guide } from './guide.js';
 import { Clatter, Urchin, Cannon } from './crab.js';
 import { LEN } from './tide.js';
 import { stroll } from './way.js';
+import { SURF, SURFX } from './surflevels.js';
 import { clamp, lerp, rng } from './core.js';
 
-export const CHAPTERS = ['Washed ashore', 'The Turnabout', 'Wind and fire', 'Deep water', 'The Eye', 'Anchor Hollow', 'The moon'];
+export const CHAPTERS = ['Washed ashore', 'The Turnabout', 'Wind and fire', 'Deep water', 'The Eye', 'Anchor Hollow', 'The moon', null, 'The giant wave'];
 const S1 = [26.4, 23.8, 222.6], S2 = [28.4, 38.3, 219], HOLE = [-80, -92], ARENA = [96, -58];
 const on = (g, p, h = 1.1) => [p[0], g.floorAt(p[0], p[1], p[3] ?? 60) + (p[2] ?? h), p[1]], sea = p => [p[0], p[2] ?? 1.1, p[1]];
 const P = g => g.player.pos, far = (g, x, z) => Math.hypot(P(g).x - x, P(g).z - z), spot = (g, x, z, near = 5, up = 2.4) => ({ x, y: g.floorAt(x, z, 60) + up, z, near });
@@ -154,7 +155,7 @@ export const LEVELS = [
   { ch: 5, name: 'Old Anchorback', text: 'He wears a galleon. He also has the last lens.', at: [96, -30, Math.PI], tide: [2, 165], low: 1, par: 105, pay: 130, lens: 'salt', boss: 1, star: { t: 'Lose no more than 2 hearts', c: (g, R) => R.hurt <= 2, neg: 1 },
     goals: [{ t: 'Beat Old Anchorback', s: 'Hook the glowing stone when his claw is stuck', ev: 'boss', at: g => (g.boss.fighting ? null : { x: ARENA[0], y: -4, z: ARENA[1], near: 14 }) }], tip: 'Jump over the shockwaves. When his claw is stuck, hook the glowing stone. When he falls over, hit him.' },
 
-  { ch: 6, name: 'Light the lamp', text: 'You have all five lenses, and the sea is right behind you.', at: [96, -36, 0], tide: [2, 22], low: 1, dash: 1, par: 58, pay: 150, setup(g, R, L) { const w = L.route([[84, -9], [63, 33], [39, 75], [5, 118]]); R.extra = L.tok.put('shard', L.along(w, 14, 10, 6)); R.wild = { every: 4, max: 3, r: 24 }; },
+  { ch: 6, end1: 'You lit the lamp', name: 'Light the lamp', text: 'You have all five lenses, and the sea is right behind you.', at: [96, -36, 0], tide: [2, 22], low: 1, dash: 1, par: 58, pay: 150, setup(g, R, L) { const w = L.route([[84, -9], [63, 33], [39, 75], [5, 118]]); R.extra = L.tok.put('shard', L.along(w, 14, 10, 6)); R.wild = { every: 4, max: 3, r: 24 }; },
     star: { t: 'Collect 10 shards on the way', n: 10, c: (g, R) => R.extra.got },
     goals: [
       { t: 'Race the sea home', s: 'Up onto the beach', done: reach(8, 124, 14), at: g => spot(g, 8, 124, 5, 4) },
@@ -162,6 +163,10 @@ export const LEVELS = [
       { t: 'Light the lamp', s: 'Ring the bell', ev: 'lamp', at: g => g.bellAt(), trail: false },
     ], tip: 'Do not stop to fight. Run in long straight lines.' },
 ];
+
+LEVELS.push(...SURF);
+// Levels beside the ladder: endless ones with a high score, and the secret ones
+export const EXTRA = [...SURFX];
 
 // Bowling: keep a couple of crabs and urchins about
 function L19(g, R, dt) { R.ft = (R.ft || 0) - dt; if (R.ft > 0 || g.mode !== 'play') return; R.ft = .7; let c = 0, u = 0; for (const f of g.foes) if (f instanceof Urchin) u++; else if (f.st !== 'dead') c++; const need = R.need - R.c; if (c < Math.min(need, R.many || 3)) ring(g, R, 13, 19, (x, z) => crabs(g, [[x, z, R.tier ?? 1]], 0)); if (u < 3) ring(g, R, 8, 13, (x, z) => { const q = new Urchin(g, x, z); q.keep = 1; g.foes.push(q); g.fx.dust(x, g.ground.at(x, z) + .2, z, 6, '#d9cba6', .4); }); }
@@ -185,12 +190,13 @@ const TRIAL = [
   (k, m) => ({ name: 'The Turnabout', text: 'By boat, against better sailors.', at: [-26, 112, -2.2], tide: [0, 128], par: Math.max(54, 64 - m), race: 1, star: { t: 'Finish first', c: (g, R) => R.place === 1 }, goals: [{ t: `Finish in the top ${m > 2 ? 'two' : 'three'}`, done: (g, R) => R.place > 0 && R.place < (m > 2 ? 3 : 4) }] }),
   (k, m) => ({ ...LEVELS[15], ch: 7, name: 'Hold your breath', text: 'The clock is running too.', limit: Math.max(40, 80 - m * 6), par: Math.max(36, 50 - m * 2) }),
 ];
+export const TR = 1000, EX = 2000, FULL = 100; // where the numbers of the Moon Trials and of the extra levels start; how many levels there will be
 export const trial = k => { const D = TRIAL[(k - 1) % TRIAL.length](k, Math.floor((k - 1) / TRIAL.length) + 1); return { ch: 7, pay: 60 + Math.min(120, k * 4), tip: 'Trials get harder every time. Upgrades from the jar help a lot.', ...D, trial: k }; };
 
 // How rough a level is: speed of the monsters, how long they warn you, how often they come, how good your rivals are
 export function rough(n, ease = 0) {
-  const u = clamp((n - 4) / 20), x = Math.max(0, n - LEVELS.length), e = Math.min(3, ease);
-  return { foe: (lerp(.80, 1.20, u) + Math.min(.28, x * .014)) * (1 - e * .06), wind: (lerp(.86, .48, u) - Math.min(.12, x * .006)) * (1 + e * .12), cool: (lerp(1.7, .85, u) - Math.min(.3, x * .015)) * (1 + e * .15), rival: (n <= 7 ? .83 : n <= 10 ? .90 : .97 + Math.min(.09, x * .005)) * (1 - e * .02), boss: Math.round(lerp(26, 30, u) + Math.min(30, x * 1.2)) - e * 3, time: 1 + e * .15, sport: clamp((n - 15) / 30) * (1 - e * .2) };
+  const x = n > EX ? 0 : n > TR ? n - TR : 0, m = n > EX ? 40 : n > TR ? 24 + x : n, late = n > TR ? 0 : clamp((n - 24) / 76), u = clamp((m - 4) / 20), e = Math.min(3, ease);
+  return { surf: 1 - e * .05, late, ease: e, foe: (lerp(.80, 1.20, u) + Math.min(.28, x * .014) - (n > 24 && n <= FULL ? .12 - late * .22 : 0)) * (1 - e * .06), wind: (lerp(.86, .48, u) - Math.min(.12, x * .006)) * (1 + e * .12), cool: (lerp(1.7, .85, u) - Math.min(.3, x * .015)) * (1 + e * .15), rival: (n <= 7 ? .83 : n <= 10 ? .90 : .97 + Math.min(.09, x * .005)) * (1 - e * .02), boss: Math.round(lerp(26, 30, u) + Math.min(30, x * 1.2)) - e * 3, time: 1 + e * .15, sport: clamp((m - 15) / 30) * (1 - e * .2) };
 }
 
 export class Levels {
@@ -198,8 +204,12 @@ export class Levels {
   get st() { return this.g.save.lv; }
   get top() { return this.st.at; }
   get total() { return LEVELS.length; }
-  def(n) { return n <= LEVELS.length ? LEVELS[n - 1] : trial(n - LEVELS.length); }
-  title(n) { return n <= LEVELS.length ? `Level ${n}` : `Moon Trial ${n - LEVELS.length}`; }
+  get now() { return this.top > LEVELS.length ? TR + (this.st.tr || 1) : this.top; }
+  def(n) { return n > EX ? EXTRA[n - EX - 1] : n > TR ? trial(n - TR) : LEVELS[Math.min(n, LEVELS.length) - 1]; }
+  title(n) { return n > EX ? EXTRA[n - EX - 1].kind : n > TR ? `Moon Trial ${n - TR}` : `Level ${n}`; }
+  // Moon Trials open when the lamp is lit; extras when their own level has been beaten or their shell found
+  open(n) { return n > EX ? !!EXTRA[n - EX - 1]?.open(this.g, this) : n > TR ? this.top > 24 && n - TR <= (this.st.tr || 1) : n <= Math.min(this.top, LEVELS.length); }
+  after(n) { return n > EX ? null : n === LEVELS.length || n > TR ? (n > TR ? n + 1 : TR + (this.st.tr || 1)) : n + 1; }
   stars(n) { return this.st.done[n]?.[0] || 0; }
   count(m) { return ((m & 1) + (m >> 1 & 1) + (m >> 2 & 1)); }
   sum() { let s = 0; for (const k in this.st.done) s += this.count(this.st.done[k][0]); return s; }
@@ -212,10 +222,12 @@ export class Levels {
 
   // ---- starting, ending ----
   play(n) {
-    const g = this.g; n = Math.max(1, Math.min(n, Math.max(this.top, 1))); this.stop(); const D = this.def(n), R = this.run = { n, D, i: -1, c: 0, need: 1, t: 0, hurt: 0, stat: {}, state: 'wait', ease: Math.min(3, Math.floor((this.tries[n] || 0) / 2)) }; this.hard = rough(n, R.ease); g.ui.fade(1); g.mode = 'play'; g.player.frozen = true;
-    setTimeout(() => { if (this.run !== R) return; const F = g.save.flags; if (n > 1) F.hook = true; if (n > 5) F.build = true; if (n > 6) F.whistle = F.crab = true; this.reset(); this.place(D); D.setup?.(g, R, this); R.state = 'go'; g.ui.fade(0); g.ui.title(D.name, D.text, .25, 2.6); g.ui.refresh(); this.next(); if (D.race) g.race.start(); g.persist(); if (n > 10 && !D.race && !F.askTip && g.opt.guide !== 0) { F.askTip = true; setTimeout(() => { if (this.run === R) g.ui.toast(g.input.touch ? 'Lost? Tap the mission box at the top and arrows show the way.' : 'Lost? Press H and arrows show the way.', 'info'); }, 3400); } }, 400);
+    const g = this.g; n = this.open(n) ? n : Math.max(1, Math.min(this.top, LEVELS.length)); this.stop(); const D = this.def(n), R = this.run = { n, D, i: -1, c: 0, need: 1, t: 0, hurt: 0, stat: {}, state: 'wait', ease: Math.min(3, Math.floor((this.tries[n] || 0) / 2)) }; this.hard = rough(n, R.ease); g.ui.fade(1); g.mode = 'play'; g.player.frozen = true;
+    const go = () => { if (this.run !== R) return; const F = g.save.flags; if (n > 1) F.hook = true; if (n > 5) F.build = true; if (n > 6) F.whistle = F.crab = true; if (n > 24) F.lamp = true; this.reset(); this.place(D); D.setup?.(g, R, this); R.state = 'go'; g.ui.fade(0); g.ui.title(D.name, D.text, .25, 2.6); g.ui.refresh(); this.next(); if (D.race) g.race.start(); g.persist(); if (n > 10 && !D.stage && !D.race && !F.askTip && g.opt.guide !== 0) { F.askTip = true; setTimeout(() => { if (this.run === R) g.ui.toast(g.input.touch ? 'Lost? Tap the mission box at the top and arrows show the way.' : 'Lost? Press H and arrows show the way.', 'info'); }, 3400); } };
+    const first = !this.st.done[n]; setTimeout(() => { if (this.run !== R) return; if (D.intro && (first || D.intro.always)) { this.reset(); g.leave(); D.intro(g, () => { if (this.run === R) { g.ui.fade(1); setTimeout(go, 420); } }); g.ui.fade(0); } else go(); }, 400);
   }
   place(D) {
+    if (D.stage) { const g = this.g, R = this.run; g.enter(D.stage, D); g.save.step = 4; this.at0 = g.player.pos.clone(); g.ui.shown.reg = null; R.lv = 0; return; } this.g.leave();
     const g = this.g, p = g.player, T = g.tide, [x, z, yaw, y] = D.at, [ph, left] = D.tide, R = this.run; T.held = false; T.speed = 1; T.k++; T.set(ph, left ? Math.max(0, LEN[ph] - left * (D.dash || D.low && left < 60 ? this.hard.time : 1)) : 12); T.held = !left; g.haul.hide(); g.haul.k = T.k; if (ph === 2) { g.digs.seed(); g.crabHome(); } else g.digs.clear();
     p.place(x, z, yaw, y ?? g.floorAt(x, z, 60)); if (D.swim) { p.state = 'swim'; p.onGround = false; } g.rig.yaw = yaw; g.rig.pitch = D.pitch ?? .18; g.rig.ready = false; this.at0 = p.pos.clone(); g.save.step = D.sport ? 5 : 4; g.boss.away = !D.boss && !g.save.lenses.salt; if (D.boss) { g.boss.fresh(this.hard.boss); } g.ui.shown.reg = null; g.region = ''; R.lv = 0;
   }
@@ -228,14 +240,14 @@ export class Levels {
   back(x, z, yaw, say) { const g = this.g, R = this.run, p = g.player; p.frozen = true; g.ui.fade(1); setTimeout(() => { g.ui.fade(0); if (this.run !== R || R.state !== 'go') return; p.place(x, z, yaw, g.floorAt(x, z, 60)); p.frozen = false; p.breath = 1; g.rig.yaw = yaw; g.rig.pitch = .18; g.rig.ready = false; g.ui.toast(say, 'info'); }, 420); }
   stop() { const R = this.run; if (!R) return; if (R.state !== 'wait') R.D.end?.(this.g, R); this.run = null; this.tok.clear(); this.guide.to(null); this.guide.teach0(); this.g.ui.mission(null); this.g.boss.away = !this.g.save.lenses.salt; }
   // Leave the levels and just be in the world
-  roam(quiet) { const g = this.g; if (this.run) { this.stop(); this.reset(); } g.tide.held = false; g.tide.speed = 1; if (g.tide.phase === 0 && g.tide.t < 20) g.tide.set(0, 70); g.save.step = 5; this.hard = rough(Math.min(this.top, LEVELS.length)); g.ui.refresh(); g.ui.mission(null); if (!quiet) { g.ui.title('Explore', 'Go anywhere, do anything. Your next level will wait.', .2, 3); } g.persist(); }
+  roam(quiet) { const g = this.g; if (this.run) { this.stop(); this.reset(); } g.tide.held = false; g.tide.speed = 1; if (g.tide.phase === 0 && g.tide.t < 20) g.tide.set(0, 70); g.save.step = 5; this.hard = rough(Math.min(this.top, 24)); if (g.stage) { g.leave(); g.arrive({ x: 5, z: 139 }, .1); } g.ui.refresh(); g.ui.mission(null); if (!quiet) { g.ui.title('Explore', 'Go anywhere, do anything. Your next level will wait.', .2, 3); } g.persist(); }
 
   // ---- goals ----
   next() {
     const g = this.g, R = this.run, G = R.D.goals[++R.i]; if (R.set && !G?.keep) { this.tok.drop(R.set); R.set = null; } R.c = 0; R.gt = 0; R.co = 0; R.beat = G?.drums ? new Set() : null; if (!G) return this.win(); if (R.i) g.audio.quest(); G.start?.(g, R, this); if (G.tok) R.set = this.tok.put(G.tok.k, G.tok.p(g, R), { order: G.tok.order, r: G.tok.r }); R.need = G.n || (R.set ? R.set.n : 1); this.guide.teach0(); this.show();
   }
   bump(n = 1) { const R = this.run; if (!R || R.state !== 'go') return; R.c = Math.min(R.need, R.c + n); this.show(); this.g.audio.coin(); }
-  show() { const R = this.run, G = this.goal(); if (G) this.g.ui.mission({ n: this.title(R.n), t: G.t, s: G.s, c: R.need > 1 ? `${Math.floor(R.c)} of ${R.need}` : '', dots: R.D.goals.length, i: R.i }); }
+  show() { const R = this.run, G = this.goal(); if (G) this.g.ui.mission({ n: this.title(R.n), t: G.t, s: G.s, c: G.show ? G.show(this.g, R) : G.place ? G.place(this.g) : R.need > 1 ? `${Math.floor(R.c)} of ${R.need}${G.unit ? ' ' + G.unit : ''}` : '', dots: R.D.goals.length, i: R.i }); }
   // Something was counted somewhere in the game
   ev(k, n = 1) { const R = this.run; this.guide.event(k); if (!R || R.state !== 'go') return; R.stat[k] = (R.stat[k] || 0) + n; if (this.goal()?.k === k) this.bump(n); }
   // Something bigger happened. True when the level has dealt with it.
@@ -250,9 +262,9 @@ export class Levels {
   update(dt) {
     const g = this.g, R = this.run, p = g.player; this.tok.update(dt); if (!R) { this.guide.to(null); this.guide.update(dt); return; } const D = R.D, G = this.goal(), T = g.tide, live = g.mode === 'play' && !p.frozen;
     if (R.state === 'go' && G) {
-      if (live) { R.t += dt; R.gt += dt; } D.tick?.(g, R, dt, this); if (R.wild) this.wild(R, dt); if (G.count) { const c = G.count(g, R); if (c !== R.c) { R.c = c; this.show(); } } else if (R.set && R.set.got !== R.c) { R.c = R.set.got; this.show(); } if (G.done?.(g, R)) R.c = R.need;
-      const o = this.aim(); this.guide.to(o, R.n <= 10 && G.trail !== false && !!o); if (G.trail === false && o) this.guide.always = false; this.lesson(G, o);
-      if (R.c >= R.need && g.mode !== 'talk' && !(g.held && !G.got)) return this.next(); if (live || g.mode === 'cine') this.lose(D, T, p);
+      if (live) { R.t += dt; R.gt += dt; } D.tick?.(g, R, dt, this); if (R.wild) this.wild(R, dt); if (G.show || G.place) { R.sh = (R.sh || 0) - dt; if (R.sh < 0) { R.sh = .2; this.show(); } } if (G.count) { const c = G.count(g, R); if (c !== R.c) { const q = G.unit ? 10 : 1, was = R.c; R.c = c; if (Math.floor(was / q) !== Math.floor(c / q)) this.show(); } } else if (R.set && R.set.got !== R.c) { R.c = R.set.got; this.show(); } if (G.done?.(g, R)) R.c = R.need;
+      const o = this.aim(); if (g.stage?.bare) this.guide.to(null); else this.guide.to(o, R.n <= 10 && G.trail !== false && !!o); if (G.trail === false && o) this.guide.always = false; this.lesson(G, o);
+      if (R.c >= R.need && g.mode !== 'talk' && !(g.held && !G.got)) return this.next(); if (live || g.mode === 'cine') { this.lose(D, T, p); const own = R.state === 'go' && live && D[D.stage]?.lost?.(g.stage, R); if (own) this.fail('own', own); }
     } else { this.guide.to(null); if (R.state === 'won' || R.state === 'lost') { R.w -= dt; if (R.w <= 0 && !R.shown && (g.mode === 'play' && !g.held && (!p.frozen || R.state === 'lost') || g.mode === 'cine' && R.state === 'lost')) { R.shown = 1; R.state === 'won' ? this.card(R) : this.sorry(R); } } }
     this.guide.update(dt);
   }
@@ -271,10 +283,13 @@ export class Levels {
 
   // ---- how it ends ----
   win() {
-    const g = this.g, R = this.run, D = R.D, n = R.n; R.state = 'won'; R.w = .9; let m = 1; if (R.t <= D.par) m |= 2; const v = D.star.c(g, R); if (D.star.n ? v >= D.star.n : v) m |= 4; const was = this.st.done[n], first = !was, old = was?.[0] || 0; R.m = m; R.first = first; R.fresh = m & ~old; R.rec = !was || R.t < was[1]; this.st.done[n] = [old | m, Math.min(was?.[1] || 1e9, Math.round(R.t * 10) / 10)]; R.up = this.top <= n; if (R.up) this.st.at = n + 1; this.tries[n] = 0;
-    R.pay = first ? D.pay : 0; R.pay += this.count(R.fresh) * 12; if (!R.pay) R.pay = 8; g.save.bank += R.pay; g.save.total += R.pay; g.ui.bank(); if (first && D.gift?.[1]) g.save.flags[D.gift[1]] = true; if (D.lens && !g.save.lenses[D.lens]) { R.w = 1.2; g.lens(D.lens); } g.ui.refresh(); this.guide.to(null); this.guide.teach0(); g.ui.mission({ n: this.title(n), t: 'Level complete', s: '', c: '', dots: D.goals.length, i: D.goals.length, ok: 1 }); g.audio.win(2); const p = P(g); g.fx.burst(p.x, p.y + 2.6, p.z, 46, { shape: 'flake', color: ['#ef6a52', '#eab54e', '#2a9d95', '#fff1d6'], size: .16, speed: 6, lift: 4, g: 6, life: 2.2, spin: 6 }); if (g.player.onGround && !g.player.mount) g.player.av.play?.('ring', .5); for (const f of g.foes) if (f.st !== 'dead') f.flee?.(); g.persist();
+    const g = this.g, R = this.run, D = R.D, n = R.n; R.state = 'won'; R.w = .9; let m = 1; if (R.t <= D.par) m |= 2; const v = D.star.c(g, R); if (D.star.n ? v >= D.star.n : v) m |= 4; const was = this.st.done[n], first = !was, old = was?.[0] || 0; R.m = m; R.first = first; R.fresh = m & ~old; R.rec = !was || R.t < was[1]; this.st.done[n] = [old | m, Math.min(was?.[1] || 1e9, Math.round(R.t * 10) / 10)]; if (n > EX) R.up = false; else if (n > TR) { R.up = (this.st.tr || 1) <= n - TR; if (R.up) this.st.tr = n - TR + 1; } else { R.up = this.top <= n; if (R.up) this.st.at = n + 1; } this.tries[n] = 0;
+    R.pay = first ? D.pay : 0; R.pay += this.count(R.fresh) * 12; if (!R.pay) R.pay = 8; g.save.bank += R.pay; g.save.total += R.pay; g.ui.bank(); if (first && D.gift?.[1]) g.save.flags[D.gift[1]] = true; if (first) D.won?.(g); if (D.lens && !g.save.lenses[D.lens]) { R.w = 1.2; g.lens(D.lens); } g.ui.refresh(); this.guide.to(null); this.guide.teach0(); g.ui.mission({ n: this.title(n), t: 'Level complete', s: '', c: '', dots: D.goals.length, i: D.goals.length, ok: 1 }); g.audio.win(2); const p = P(g); g.fx.burst(p.x, p.y + 2.6, p.z, 46, { shape: 'flake', color: ['#ef6a52', '#eab54e', '#2a9d95', '#fff1d6'], size: .16, speed: 6, lift: 4, g: 6, life: 2.2, spin: 6 }); if (g.player.onGround && !g.player.mount) g.player.av.play?.('ring', .5); for (const f of g.foes) if (f.st !== 'dead') f.flee?.(); g.persist();
   }
-  fail(why) { const g = this.g, R = this.run; if (R.state !== 'go') return; R.state = 'lost'; R.why = why; R.w = why === 'sea' ? 1.5 : why === 'faint' ? 1.1 : .5; this.tries[R.n] = (this.tries[R.n] || 0) + 1; this.guide.teach0(); g.audio.lose(); g.save.flags.fails = (g.save.flags.fails || 0) + 1; if (R.D.gift?.[1] === 'hook' && !R.had) g.save.flags.hook = false; }
-  card(R) { const g = this.g, D = R.D; g.player.frozen = false; g.ui.win({ n: R.n, title: this.title(R.n), name: D.name, m: R.m, all: this.st.done[R.n][0], t: R.t, par: D.par, star: D.star, sv: D.star.n ? D.star.c(g, R) : null, pay: R.pay, gift: R.first && D.gift?.[0], next: this.def(R.n + 1), last: R.n === LEVELS.length, look: R.n === 1 && R.first }); }
-  sorry(R) { const g = this.g, D = R.D; g.player.frozen = true; const T = { sea: ['The sea got you', 'Keep an eye on the clock at the top. The sea comes back when it runs out.'], time: ['Out of time', D.tip], faint: ['Knocked out', D.tip], race: [R.place ? `You came ${['', '1st', '2nd', '3rd'][R.place] || R.place + 'th'}` : 'Race over', D.tip], ball: [g.pearl.score[0] === g.pearl.score[1] ? 'Time ran out on a draw' : 'They won this one', D.tip] }[R.why]; const k = this.tries[R.n]; g.ui.lose({ n: R.n, title: T[0], text: T[1] || D.tip, tip: R.why === 'sea' ? D.tip : '', easier: k > 1 && k % 2 === 0 && k <= 6 }); }
+  // A level without an end: how far did you get?
+  best(n) { return (this.st.done[n]?.[1] || 0).toLocaleString('en'); }
+  tally() { const g = this.g, R = this.run, D = R.D, v = Math.round(D.get(g, R)), was = this.st.done[R.n], S = D.score, m = (v >= S[0] ? 1 : 0) | (v >= S[1] ? 2 : 0) | (v >= S[2] ? 4 : 0); R.state = 'won'; R.w = 1.2; R.sc = v; g.player.frozen = false; R.rec = v > (was?.[1] || 0); R.m = m; R.fresh = m & ~(was?.[0] || 0); this.st.done[R.n] = [(was?.[0] || 0) | m, Math.max(was?.[1] || 0, v)]; R.pay = Math.min(200, Math.round(v / 60)) + this.count(R.fresh) * 12; g.save.bank += R.pay; g.save.total += R.pay; g.ui.bank(); this.guide.teach0(); R.rec ? g.audio.win(2) : g.audio.lose(); g.persist(); }
+  fail(why, own) { const g = this.g, R = this.run; if (R.state !== 'go') return; if (R.D.score) return this.tally(); R.own = own; R.state = 'lost'; R.why = why; R.w = why === 'sea' ? 1.5 : why === 'faint' ? 1.1 : .5; this.tries[R.n] = (this.tries[R.n] || 0) + 1; this.guide.teach0(); g.audio.lose(); g.save.flags.fails = (g.save.flags.fails || 0) + 1; if (R.D.gift?.[1] === 'hook' && !R.had) g.save.flags.hook = false; }
+  card(R) { const g = this.g, D = R.D; if (D.score) return g.ui.win({ n: R.n, title: D.kind, name: D.name, m: R.m, score: R.sc, rec: R.rec, best: this.best(R.n), lim: D.score, pay: R.pay }); g.player.frozen = false; g.ui.win({ n: R.n, title: this.title(R.n), name: D.name, m: R.m, all: this.st.done[R.n][0], t: R.t, par: D.par, star: D.star, sv: D.star.n ? D.star.c(g, R) : null, pay: R.pay, gift: R.first && D.gift?.[0], next: this.after(R.n), last: R.n === LEVELS.length, end: D.end1, look: R.n === 1 && R.first }); }
+  sorry(R) { const g = this.g, D = R.D; g.player.frozen = true; const T = { sea: ['The sea got you', 'Keep an eye on the clock at the top. The sea comes back when it runs out.'], time: ['Out of time', D.tip], faint: ['Knocked out', D.tip], race: [R.place ? `You came ${['', '1st', '2nd', '3rd'][R.place] || R.place + 'th'}` : 'Race over', D.tip], ball: [g.pearl.score[0] === g.pearl.score[1] ? 'Time ran out on a draw' : 'They won this one', D.tip] }[R.why] || R.own; const k = this.tries[R.n]; g.ui.lose({ n: R.n, title: T[0], text: T[1] || D.tip, tip: R.why === 'sea' ? D.tip : '', easier: k > 1 && k % 2 === 0 && k <= 6 }); }
 }

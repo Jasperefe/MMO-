@@ -30,10 +30,12 @@ export class Avatar {
     this.scene = scene; this.o = o; this.look = { ...W.LOOK0, ...look }; this.t = Math.random() * 9; this.act = null; this.blink = 1 + Math.random() * 3; this.sq = new Spring(1, 260, 15); this.lookYaw = 0; this.emote = null; this.mix = []; this.lastV = new THREE.Vector3(1e9, 0, 0); this.vel = new THREE.Vector3(); this.acc = new THREE.Vector3(); this.wet = 0; this.shown = true; this.face = new Float32Array(8); this.faceT = new Float32Array(8); this.faceW = new Float32Array(8); this.gaze = [0, 0]; this.gazeT = 0; this.gz = [0, 0]; this.lean = [0, 0]; this.crouch = 0; this.footY = [0, 0]; this.lookAt = null; this.headT = [0, 0]; this.lod = -1; this.frame = (Math.random() * 8) | 0; this.lureCol = new THREE.Color('#ffe39a'); this.orbAt = new THREE.Vector3();
     this.mat = o.ghost ? ghostMat : folkMaterial(); if (!o.lazy) this.build();
   }
+  // Grow or shrink the whole person, clothes and all
+  grow(k) { if (!this.pose) return; this.s0 ||= this.s; this.s = this.s0 * k; this.pose.s = this.s; for (const c of this.cl) { const S = c.S; S.L0 ||= S.L.slice(); for (let i = 0; i < S.L.length; i++) S.L[i] = S.L0[i] * k; } }
   setLook(l) { Object.assign(this.look, l); this.build(); }
   build() {
     this.drop(); const L = this.look, per = this.per = person(this.o.who || L.body || 'a1'), sk = new Skin(), bones = [], ctx = this.ctx = { sk, per, L, bones, chains: [], sheets: [], o: this.o, rigid: [] };
-    outfit(ctx); this.s = (this.o.size || 1) * (this.o.who ? HEIGHT / 1.70 : HEIGHT / per.height); this.sole = .032;
+    outfit(ctx); this.s = (this.o.size || 1) * (this.o.who ? HEIGHT / 1.70 : HEIGHT / per.height); this.s0 = this.s; this.sole = .032;
     const P = this.pose = new Pose(per.J, bones); P.s = this.s; this.skel = new Bones(P.M, P.nb); this.geos = sk.build(); this.headN = piece('head').n; this.headP = this.geos.base.position; this.browAt = ctx.brows || []; this.browP = ctx.browP; this.brow0 = ctx.brow0; this.browEnd = ctx.browEnd;
     this.mesh = new THREE.SkinnedMesh(this.geos.at(0), this.mat); if (this.o.hook) { const lite = this.geos.at(2).index; let keep; this.mesh.onBeforeShadow = (r, o, c, sc, g) => { keep = g.index; g.index = lite; g.setDrawRange(0, lite.count); }; this.mesh.onAfterShadow = (r, o, c, sc, g) => { g.index = keep; g.setDrawRange(0, keep.count); }; } this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.matrixAutoUpdate = false; this.mesh.frustumCulled = false; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); this.mesh.castShadow = this.mesh.receiveShadow = !this.o.ghost; this.scene.add(this.mesh); this.lod = 0;
     if (this.mat.u) { this.mat.u.uIris.value.set(W.irisOf(L)); this.mat.u.uGaze.value.w = .66; }
@@ -72,6 +74,7 @@ export class Avatar {
     // where the body stands and how it is tipped
     const sq = this.sq.step(dt); this.crouch = damp(this.crouch, clamp((1 - sq) * .55, -.05, .26), 26, dt); qaxis(q1, 0, 0, 1, 0, yaw); this.tl = damp(this.tl || 0, this.tilt, 10, dt); this.rl = damp(this.rl || 0, this.roll, 10, dt); qaxis(q2, 0, 1, 0, 0, this.tl); qmul(P.R, 0, q1, 0, q2, 0); qaxis(q2, 0, 0, 0, 1, this.rl); q1.set(P.R); qmul(P.R, 0, q1, 0, q2, 0);
     P.root[0] = x; P.root[1] = y + this.sole * k + (this.sk = damp(this.sk || 0, this.sink, 12, dt)); P.root[2] = z; if (Math.abs(this.tl) + Math.abs(this.rl) > .002) { const h = hip * .95; qrot(_a, 0, P.R, 0, 0, h, 0); P.root[0] += -_a[0]; P.root[1] += h - _a[1]; P.root[2] += -_a[2]; }
+    if (s.q) { q1.set(P.R); qmul(P.R, 0, s.q, 0, q1, 0); qrot(_a, 0, s.q, 0, P.root[0] - x, P.root[1] - y, P.root[2] - z); P.root[0] = x + _a[0]; P.root[1] = y + _a[1]; P.root[2] = z + _a[2]; } // standing on something that is itself tipped
     P.ov.fill(0); P.fk(); this.limbs(dt, st, s, x, y, z, yaw, hip); this.springs(dt, dist); P.matrices(); this.mesh.visible = this.shown;
     this.cloths(dt, dist, x, y, z, yaw, st, s); this.faces(dt, dist, st); this.carry(dt);
   }
@@ -91,6 +94,7 @@ export class Avatar {
     else if (st === 'fish') { const r = s.reel || 0; w('fishing-reel', 1, .25 + r * 1.5); this.tilt = -(s.tug || 0) * .16; this.feet = 1; }
     else if (st === 'swept') { w('tumbling', 1, 1.2); this.ease = 16; }
     else if (st === 'bench') { this.sink = .10 * this.s - this.clipY('sitting-idle', 'pelvis'); w('sitting-idle', 1, 1); this.roll = clamp(turn * .1, -.18, .18); }
+    else if (st === 'board') { w('levitate-idle', 1, .6); this.ease = 9; this.lowT = damp(this.lowT ?? .2, s.low ?? .2, 9, dt); this.sink = -this.lowT * this.s; this.roll = 0; this.tilt = 0; }
     else if (st === 'sit') { if (this.o.bench) w('sitting-idle', 1, 1); else { w('sit-ground-idle', 1, 1); } }
   }
   idle(w, dt) {
@@ -103,17 +107,25 @@ export class Avatar {
   body(dt, st, sp, s, hip) { // small living things on top of the clips: breath, looking about, leaning into speed, a grip on the staff
     const P = this.pose, id = C.id, t = this.t; if (this.hookG?.visible) P.over('polearm-idle', .5, 1, rightFist());
     const br = Math.sin(t * 1.9) * .012; P.turn(id.spine_03, 1, 0, 0, -br); P.turn(id.neck_01, 1, 0, 0, br * .8);
+    if (st === 'board') { const f = s.face ?? -1, b = this.lowT || 0; P.turn(id.spine_01, 1, 0, 0, .10 + b * .35); P.turn(id.spine_02, 1, 0, 0, .10 + b * .3); P.turn(id.spine_02, 0, 1, 0, -f * .30); P.turn(id.spine_03, 0, 1, 0, -f * .34); P.turn(id.neck_01, 0, 1, 0, -f * .34); P.turn(id.head, 0, 1, 0, -f * .36); P.turn(id.head, 1, 0, 0, -.12 - b * .3); P.turn(id.spine_01, 0, 0, 1, (s.turn || 0) * .16); this.headT[0] = this.headT[1] = 0; return; }
     let hy = 0, hp = 0; if (this.lookAt && (st === 'idle' || st === 'sit' || st === 'run')) { const dx = this.lookAt.x - this.lastV.x, dz = this.lookAt.z - this.lastV.z, dy = this.lookAt.y - (this.lastV.y + P.J[id.head * 3 + 1] * this.s); hy = wrapAngle(Math.atan2(dx, dz) - (this.yawNow ?? 0)); hp = -Math.atan2(dy, hyp(dx, dz)); if (Math.abs(hy) > 1.9) hy = hp = 0; hy = clamp(hy, -1.05, 1.05); hp = clamp(hp, -.5, .5); } else if (st === 'idle' || st === 'sit') hy = this.lookYaw || 0; else hy = clamp((s.turn || 0) * .22, -.4, .4);
     const f = 1 - Math.exp(-6 * dt); this.headT[0] += (hy - this.headT[0]) * f; this.headT[1] += (hp - this.headT[1]) * f; const [a, b] = this.headT; P.turn(id.spine_03, 0, 1, 0, a * .18); P.turn(id.neck_01, 0, 1, 0, a * .35); P.turn(id.head, 0, 1, 0, a * .47); P.turn(id.neck_01, 1, 0, 0, b * .4); P.turn(id.head, 1, 0, 0, b * .6); this.gz[0] = hy - a; this.gz[1] = -(hp - b);
   }
   limbs(dt, st, s, x, y, z, yaw, hip) {
     const P = this.pose, id = C.id, k = this.s, Wd = P.W, sy = Math.sin(yaw), cy = Math.cos(yaw); this.yawNow = yaw; let again = false;
+    if (st === 'board') return this.board(dt, s, x, y, z);
     // feet find the ground, and knees take the landing
     if (this.feet || this.crouch > .004) {
       const fl = this.o.floor, drop = this.crouch * k, y0 = y + this.sole * k; let lo = 0; const T = []; for (const [i, S] of [[0, 'l'], [1, 'r']]) { const F = id['foot_' + S] * 3; let h = 0; if (fl && this.feet && this.near) { h = fl(Wd[F], Wd[F + 2], y + .6) - y; if (h > .45 || h < -.45) h = 0; } this.footY[i] = damp(this.footY[i], h, 18, dt); T.push([Wd[F], Wd[F + 1] + this.footY[i], Wd[F + 2]]); lo = Math.min(lo, this.footY[i]); }
       this.hipY = damp(this.hipY || 0, lo * .9, 14, dt); const dy = this.hipY - drop; if (Math.abs(dy) > .002 || Math.abs(this.footY[0]) + Math.abs(this.footY[1]) > .004) { P.root[1] += dy; P.fk(); for (const [i, S] of [[0, 'l'], [1, 'r']]) { const kn = 'calf_' + S; P.hold(id['foot_' + S]); P.reach(id['thigh_' + S], id[kn], id['foot_' + S], T[i][0], T[i][1], T[i][2], sy + (i ? -1 : 1) * cy * .15, .15, cy - (i ? -1 : 1) * sy * .15); } again = true; }
     }
     if (again) P.fk(); this.arms(dt, s);
+  }
+  // Standing sideways on a board: feet planted on it, knees bent, arms out to keep the balance
+  board(dt, s, x, y, z) {
+    const P = this.pose, id = C.id, k = this.s, q = s.q || UNIT, f = s.face ?? -1, t = this.t, lean = s.turn || 0, grab = this.grab = damp(this.grab || 0, s.grab || 0, 10, dt), w = s.wide ?? .37, out = (a, b, c, o) => { qrot(_a, 0, q, 0, a * k, b * k, c * k); o[0] = x + _a[0]; o[1] = y + _a[1]; o[2] = z + _a[2]; }, A = [0, 0, 0], B = [0, 0, 0], dir = (a, b, c, o) => { qrot(_a, 0, q, 0, a, b, c); o[0] = _a[0]; o[1] = _a[1]; o[2] = _a[2]; };
+    for (const [S, front] of [['l', f < 0], ['r', f > 0]]) { out(front ? .02 * f : -.02 * f, (s.deck ?? .05) + .10, front ? w : -w * 1.05, A); dir(f * .8, .35, front ? .42 : -.42, B); P.hold(id['foot_' + S]); P.reach(id['thigh_' + S], id['calf_' + S], id['foot_' + S], A[0], A[1], A[2], B[0], B[1], B[2]); } P.fk();
+    const wob = Math.sin(t * 2.3) * .05, up = s.air ? .30 : 0; for (const [S, front] of [['l', f < 0], ['r', f > 0]]) { const a = id['upperarm_' + S] * 3; const X = P.W[a], Y = P.W[a + 1], Z = P.W[a + 2]; let c = front ? [f * .20 + lean * .18, -.02 + wob + up - lean * .20 * f, .46] : [f * .10 - lean * .15, .10 - wob + up + lean * .20 * f, -.48]; dir(c[0], c[1], c[2], B); A[0] = X + B[0] * k; A[1] = Y + B[1] * k; A[2] = Z + B[2] * k; if (!front && grab > .01) { out(f * .16, .10, -.02, B); for (let i = 0; i < 3; i++) A[i] += (B[i] - A[i]) * grab; } dir(f * .3, -.8, front ? -.2 : .2, B); P.reach(id['upperarm_' + S], id['lowerarm_' + S], id['hand_' + S], A[0], A[1], A[2], B[0], B[1], B[2], .92); } P.fk();
   }
   arms(dt, s) { // the right arm follows the rope
     const P = this.pose, id = C.id, Wd = P.W, r = s.rope; this.ropeK = damp(this.ropeK || 0, r ? 1 : 0, r ? 26 : 9, dt); if (r) (this.ropeAt ||= new THREE.Vector3()).copy(r); if (this.ropeK < .02 || !this.ropeAt) return;
@@ -163,9 +175,10 @@ export class Avatar {
   }
 }
 const _m4 = new THREE.Matrix4(), UPV = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _r = new THREE.Quaternion(), _s = new THREE.Vector3();
+const UNIT = new Float32Array([0, 0, 0, 1]);
 const ONCE = { flip: 'backflip', pump: 'victory-fist-pump' };
 const DANCES = ['dance-charleston', 'dance-arm-pump', 'dance-reach-hip', 'dance-simple']; // friends who dance together do the same steps on the same beat
-const NOLEVEL = [0, .6], LEVEL = { go: [.94, .10], air: [.9, .22], glide: [.92, .02], swim: [.94, -.04], dive: [.94, 0], zip: [.9, .05], sail: [.94, 1.22], swept: [.5, .3] };
+const NOLEVEL = [0, .6], LEVEL = { go: [.94, .10], air: [.9, .22], glide: [.92, .02], swim: [.94, -.04], dive: [.94, 0], zip: [.9, .05], sail: [.94, 1.22], swept: [.5, .3], board: [.90, .02] };
 function holdFor(J) { const id = C.id, a = i => new THREE.Vector3().fromArray(J, i * 3), z = a(id.index_01_r).sub(a(id.pinky_01_r)).normalize(), f = a(id.middle_01_r).sub(a(id.hand_r)).normalize(); z.addScaledVector(f, -.22).normalize(); const x = new THREE.Vector3().crossVectors(f, z).normalize(), y = new THREE.Vector3().crossVectors(z, x); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }
 // what each short action looks like: a stretch of a clip, laid over the arms and back
 const ACT = {

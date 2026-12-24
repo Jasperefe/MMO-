@@ -4,7 +4,7 @@ import { Kit } from './kit.js';
 import { solidMat } from './flora.js';
 import { TAU, clamp, damp } from './core.js';
 
-const KINDS = {
+export const KINDS = {
   shard: { r: 1.5, n: 60, make: k => { k.add(new THREE.OctahedronGeometry(1, 0), (x, y) => (y > 0 ? '#ffffff' : '#8fe6ff'), { glow: 1.2, j: 0 }, new THREE.Matrix4().makeScale(.20, .36, .20)); k.add(new THREE.OctahedronGeometry(1, 0), '#c9f5ff', { glow: 1, j: 0 }, new THREE.Matrix4().makeScale(.09, .16, .09).setPosition(.26, -.14, .06)); k.add(new THREE.OctahedronGeometry(1, 0), '#c9f5ff', { glow: 1, j: 0 }, new THREE.Matrix4().makeScale(.08, .13, .08).setPosition(-.23, -.1, -.1)); }, col: '#c9f5ff' },
   light: { r: 3.4, n: 40, make: k => { k.ball(.42, .42, .42, 0, 0, 0, '#ffe39a', { seg: 16, glow: 2.2 }); for (let i = 0; i < 3; i++) k.torus(.72, .045, 0, 0, 0, '#eab54e', { seg: 28, sides: 6, glow: .5, ry: i * TAU / 6, rx: .3 * i }); }, col: '#ffe39a' },
   pearl: { r: 1.7, n: 24, make: k => { k.ball(.30, .30, .30, 0, 0, 0, '#fff1f4', { seg: 18, glow: .9 }); k.ball(.52, .18, .46, 0, -.26, 0, '#f5a8a0', { seg: 14, half: 1, rx: Math.PI }); k.torus(.47, .035, 0, -.24, 0, '#ffd9c2', { rx: Math.PI / 2, seg: 20, sides: 5 }); }, col: '#ffe3ea' },

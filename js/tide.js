@@ -38,13 +38,14 @@ export class Tide {
     // how hard the moon is pulling, for its size, the rising water and the music
     this.pull = p === 0 ? 0 : p === 1 ? smooth(0, 16, t) : p === 2 ? 1 : 1 - smooth(0, 30, t);
   }
-  level(x, z) { return levelAt(x, z, this.phase, this.t); }
+  // On a stage (the worlds after level 24) the water does what that stage says
+  level(x, z) { return this.fix ? this.fix(x, z) : levelAt(x, z, this.phase, this.t); }
   // How fast the water is rising here, in metres a second. Large only at the wave front.
-  rise(x, z) { return this.phase !== 3 ? 0 : (levelAt(x, z, 3, this.t + .1) - levelAt(x, z, 3, this.t - .1)) / .2; }
+  rise(x, z) { return this.fix || this.phase !== 3 ? 0 : (levelAt(x, z, 3, this.t + .1) - levelAt(x, z, 3, this.t - .1)) / .2; }
   // Distance from the middle of the world to the returning wave
   get front() { return this.phase === 3 ? RMAX * (1 - this.t / 20) : this.phase === 0 ? 0 : RMAX; }
   // Seconds until the wave reaches a place, counted from anywhere in the sea-out phase
-  arrives(x, z) { const d = (1 - Math.min(Math.hypot(x, z) / RMAX, 1)) * 20; return this.phase === 2 ? this.left + d : this.phase === 3 ? d - this.t : Infinity; }
+  arrives(x, z) { if (this.fix) return Infinity; const d = (1 - Math.min(Math.hypot(x, z) / RMAX, 1)) * 20; return this.phase === 2 ? this.left + d : this.phase === 3 ? d - this.t : Infinity; }
   // Part of the current half-cycle gone, for the dial
   get dial() { const p = this.phase; return p === 0 ? this.t / LEN[0] : p === 2 ? this.t / LEN[2] : clamp(this.t / LEN[p]); }
 }
@@ -52,8 +53,10 @@ export class Tide {
 // The same maths for the graphics card
 export const TIDE_GLSL = /* glsl */`
 uniform vec2 uTide; // phase, seconds into it
+uniform vec4 uStg; // on a stage: 1, and how high the water stands
 float sinceAt(vec2 p,float dt){ float a=atan(p.y,p.x); return uTide.y+dt-(1.-min(length(p)/${RMAX.toFixed(1)},1.))*20.+.30*sin(a*5.+1.)+.20*sin(a*11.+2.)+.09*sin(a*23.); }
 float tideAt(vec2 p, float dt){
+  if(uStg.x>.5) return uStg.y;
   float ph=uTide.x, t=uTide.y+dt;
   if(ph<.5) return ${HI.toFixed(1)};
   if(ph<1.5) return mix(${HI.toFixed(1)},${LO.toFixed(1)},smoothstep(0.,1.,(t-min(length(p)/${RMAX.toFixed(1)},1.)*9.)/22.));

@@ -17,6 +17,7 @@ export class Rig {
       c.position.set(lerp(A[0], B[0], u), lerp(A[1], B[1], u), lerp(A[2], B[2], u)); const s = this.shake * .12; _t.set(lerp(La[0], Lb[0], u) + (Math.random() - .5) * s, lerp(La[1], Lb[1], u) + (Math.random() - .5) * s, lerp(La[2], Lb[2], u)); c.lookAt(_t); c.fov = lerp(a.fov || 55, b.fov || 55, u); c.updateProjectionMatrix();
       if (q.t >= K[K.length - 1].t && !q.hold) { this.release(); this.ready = false; q.done?.(); } return;
     }
+    if (this.over) { this.over(dt, c); this.blend(dt, c); return; }
     if (I.on) { this.yaw -= I.lx; this.pitch = clamp(this.pitch + I.ly, -1.15, 1.25); this.zoom = clamp(this.zoom + I.zoom * .12, .6, 1.8); }
     const st = p.state, sp = Math.hypot(p.vel.x, p.vel.z), idle = performance.now() - I.lastLook > 1400; let d = 4.5, h = 1.46, tp = null, k = 0;
     if (p.mount) { d = p.mount.camD; h = p.mount.camH; k = p.mount.kind === 'boat' ? 1.5 : 1.7; tp = p.mount.kind === 'boat' ? .27 : .24; } else if (st === 'glide') { d = 6.0; k = 1.4; tp = .33; } else if (st === 'dive') d = 4.8; else if (st === 'zip') d = 6.2; else if (sp > 1) k = I.touch ? 1.5 : .75;
@@ -38,9 +39,9 @@ export class Rig {
     const s = this.shake * this.shake * .5, tt = performance.now() * .03; _l.set(this.at.x + Math.sin(tt * 1.3) * s, this.at.y + Math.sin(tt * 1.9 + 2) * s + .1, this.at.z + Math.cos(tt * 1.1) * s); c.lookAt(_l); c.rotateZ(Math.sin(tt * 1.7) * s * .05);
     const v = clamp((Math.hypot(p.vel.x, p.vel.z) - 8) / 14); this.fov = damp(this.fov, 58 + v * 15 + this.kick, 5, dt); this.kick = damp(this.kick, 0, 5, dt); g.post.speed = damp(g.post.speed, st === 'zip' ? .8 : v * v * .7, 5, dt);
     const asp = c.aspect; c.fov = asp < 1 ? Math.min(82, this.fov * lerp(1.28, 1, asp)) : this.fov;
-    if (this.bl) { const b = this.bl; b.t += dt / .7; const u = smooth(0, 1, b.t); c.position.lerpVectors(b.p, _t.copy(c.position), u); c.quaternion.slerpQuaternions(b.q, _q.copy(c.quaternion), u); c.fov = lerp(b.f, c.fov, u); if (b.t >= 1) this.bl = null; }
-    c.updateProjectionMatrix();
+    this.blend(dt, c);
   }
+  blend(dt, c) { if (this.bl) { const b = this.bl; b.t += dt / .7; const u = smooth(0, 1, b.t); c.position.lerpVectors(b.p, _t.copy(c.position), u); c.quaternion.slerpQuaternions(b.q, _q.copy(c.quaternion), u); c.fov = lerp(b.f, c.fov, u); if (b.t >= 1) this.bl = null; } c.updateProjectionMatrix(); }
   forward(out) { const cp = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp); }
 }
 const _t = new THREE.Vector3(), _l = new THREE.Vector3(), _q = new THREE.Quaternion();
