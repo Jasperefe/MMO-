@@ -24,7 +24,7 @@ This folder is for the Claude who carries on with this game. The player never se
 * The player must **never walk through things**.
 * **Single player only** for now. The multiplayer code is still in the game but switched off (`net.js`, `others.js`, `pearl.js`, `help.js`).
 * It goes on GameDistribution (he began to send it in on 24 December 2026, game ID `f93f99ec272346fc95bdc482413f9238`) and later on other game sites. Adverts are how the game earns money: place them well, but **never sell a skipped level** (section 9 of `HOW-IT-WORKS.md`).
-* The README on GitHub stays a title, one sentence and the play link. Nothing else. Put notes in this folder.
+* The README on GitHub stays a title and one sentence. No play link, nothing else. Put notes in this folder.
 * Characters look like an animated film: round, high detail, clothes that move.
 * No names, characters or music that belong to somebody else.
 
