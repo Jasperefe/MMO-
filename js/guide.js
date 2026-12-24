@@ -36,6 +36,14 @@ export const COACH = {
   push: { t: 'Push one way and you slide until something stops you', k: ['W', 'A', 'S', 'D'], h: 'Push one way. You slide until something stops you', show: 'stick', ok: g => (g.levels.run?.stat.slides || 0) > 2 },
   smash: { t: 'Hit the ice until it breaks', k: ['Q', 'or right click'], h: 'Press Hit until the ice breaks', show: 'hit', ev: 'frozen' },
   warm: { t: 'Watch the warmth bar. Run to the next lamp', k: ['W'], h: 'Watch the warmth bar. Run to the next lamp', show: 'stick', ev: 'lamps' },
+  ring: { t: 'Ring the pocket bell', k: ['Q', 'or right click'], h: 'Press Bell', show: 'hit', ev: 'rings' },
+  airring: { t: 'Jump, and ring while you are in the air', k: ['Space', 'Q'], h: 'Press Jump, then press Bell in the air', show: 'hit', ev: 'airrings' },
+  wash: { t: 'Lead the crabs to a drain, then ring', k: ['Q', 'or right click'], h: 'Lead the crabs to a drain, then press Bell', show: 'hit', ev: 'washed' },
+  river: { t: 'Ring before a rock. Ring again before a bridge', k: ['Space'], h: 'Press Bell before a rock, and again before a bridge', show: 'jump', ok: g => (g.levels.run?.stat.passed || 0) > 2 },
+  pull: { t: 'Ring, then pull a floating stone with your hook', k: ['Q', 'F'], h: 'Press Bell. Then look at a stone and press Hook', show: 'hook', ev: 'pulls' },
+  blow: { t: 'Stand on the grate and ring', k: ['Q', 'or right click'], h: 'Stand on the grate and press Bell', show: 'hit', ev: 'jets' },
+  fire: { t: 'Light a fire', k: ['E'], h: 'Press the red button to light a fire', show: 'use', ev: 'fires' },
+  pushdown: { t: 'Your bell pushes the water down for a moment', k: ['Q', 'or right click'], h: 'Press Bell to push the water down', show: 'hit', ev: 'rings' },
   throwU: { t: 'Hook an urchin to throw it at a crab', k: ['F', 'or click'], h: 'Hook an urchin to throw it at a crab', show: 'hook', ev: 'urchins' },
 };
 

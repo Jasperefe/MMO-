@@ -59,6 +59,8 @@ export class Audio {
   drum(n) { this.tone({ f: 96 + (n % 5) * 13, f2: 52, v: .5, d: .38, wet: .25 }); this.noise({ f: 700, v: .16, d: .06 }); this.pluck(50 + [0, 3, 5, 7, 10][n % 5], .1); }
   note(i) { const m = [62, 64, 66, 69, 71, 74, 76, 78][i]; this.pluck(m, .3); this.pluck(m - 12, .16); this.tone({ f: 120, f2: 60, v: .2, d: .16 }); }
   templeBell(i) { this.bell([57, 60, 62, 64, 67][i], .26, 3.4); }
+  // the pocket bell, and all that water on its way
+  tideFlip(up) { if (!this.ok) return; const t = this.c.currentTime; this.bell(up ? 81 : 76, .20, 1.8, t); this.bell(up ? 88 : 69, .10, 1.4, t + .05); this.noise({ t: t + .04, f: up ? 260 : 1500, f2: up ? 1700 : 240, v: .42, d: 1.05, a: .12, type: 'lowpass', wet: .3 }); this.noise({ t: t + .1, f: up ? 1800 : 3200, f2: up ? 3600 : 900, v: .12, d: .8, a: .15, q: .7 }); }
   moonBell() { if (!this.ok) return; const t = this.c.currentTime; this.bell(45, .5, 7, t); this.bell(52, .22, 5, t + .02); this.tone({ f: 55, v: .35, d: 4, t, wet: .5 }); }
   warn(n) { if (!this.ok) return; const t = this.c.currentTime; for (let i = 0; i < n; i++) { this.bell(69, .16, 1.6, t + i * .55); this.bell(64, .12, 1.6, t + i * .55 + .27); } }
   whale(k) { if (!this.ok) return; const t = this.c.currentTime, b = pick([130, 147, 165]); this.tone({ t, f: b, f2: b * 1.9, v: .16 * k, a: .7, d: 1.9, sl: 1.6, wet: 1.1 }); this.tone({ t: t + 1.7, f: b * 1.9, f2: b * 1.2, v: .13 * k, a: .5, d: 2.4, sl: 2.2, wet: 1.1 }); this.tone({ t, f: b * .5, f2: b * .95, v: .10 * k, a: .7, d: 2.4, sl: 1.8, wet: .8 }); }

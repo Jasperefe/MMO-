@@ -5,7 +5,7 @@ import { Solids } from './solids.js';
 import { U } from './gfx.js';
 import { solidMat } from './flora.js';
 import { SIZE } from './world.js';
-import { clamp, damp, TAU } from './core.js';
+import { clamp, damp, smooth, TAU } from './core.js';
 
 // A square of ground, `size` metres wide, read from a function of place
 export class Field {
@@ -56,6 +56,7 @@ export class Stage {
   wet() { U.uStg.value.set(1, this.water ?? -1e4, 0, 0); }
   level() { return this.water ?? -1e4; }
   down() {
+    U.uWake.value = 0;
     const g = this.g, W = this.was; this.end?.(); for (const o of this.old.children.slice()) g.scene.add(o); g.scene.remove(this.old, this.root); g.ground = g.sea.ground = W.ground; g.solids = W.solids; g.hook.anch = W.anch; g.hook.stones.count = W.anch.length; for (const [k, v] of W.tex) U[k].value = v; g.tide.fix = null; U.uStg.value.set(0, -1e4, 0, 0); g.water.visible = W.water; g.air.look = null; g.air.span(W.span); g.rig.over = null; document.body.classList.remove('stage'); delete document.body.dataset.world; g.ui.names(null); g.ui.meter(null); this.free();
   }
   // Give the memory back; shapes that are shared between stages stay
@@ -63,7 +64,8 @@ export class Stage {
   add(...o) { this.root.add(...o); return o[0]; }
   pool(geo, n, o) { return new Pool(this.root, geo, n, o); }
   mesh(geo, mat = solidMat, o = {}) { const m = new THREE.Mesh(geo, mat); m.castShadow = o.shadow !== false; m.receiveShadow = o.shadow !== false; if (o.order) m.renderOrder = o.order; if (o.at) m.position.set(...o.at); this.root.add(m); return m; }
-  update(dt) { this.t += dt; }
+  // `awake`: now and then the moon opens her eyes and has a look round
+  update(dt) { this.t += dt; if (this.awake && !this.g.fxT) { const q = (this.t + 14) % 33; U.uWake.value = smooth(0, .5, q) * smooth(5.6, 5.1, q) * (Math.abs(q - 2.7) < .09 || Math.abs(q - 3.1) < .08 ? .08 : 1); } }
   hooks() { }
   use() { return null; }
   route(a, b) { return [[a.x, a.y, a.z], [b.x, b.y, b.z]]; }

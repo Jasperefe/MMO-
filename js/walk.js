@@ -23,13 +23,13 @@ export class Walk extends Stage {
   // A see-through solid
   box(x, y, z, w, h, d, tag, ry = 0, rx = 0) { _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, 0)), _s.set(1, 1, 1)); return this.solids.box(_m, w, h, d, tag); }
   // A platform that goes from place to place: `at(t)` gives [x, y, z]; whoever stands on it comes along
-  mover(mesh, w, h, d, at, o = {}) { const p = at(0), s = this.box(p[0], p[1], p[2], w, h, d, o.tag || 'move'); s.mover = 1; const M = { mesh, s, at, w, h, d, x: p[0], y: p[1], z: p[2], o }; this.root.add(mesh); mesh.position.set(...p); mesh.castShadow = mesh.receiveShadow = true; this.movers.push(M); return M; }
+  mover(mesh, w, h, d, at, o = {}) { const p = at(0), s = this.box(p[0], p[1], p[2], w, h, d, o.tag || 'move', o.yaw || 0); s.mover = 1; const M = { mesh, s, at, w, h, d, x: p[0], y: p[1], z: p[2], o, oy: o.oy || 0 }; this.root.add(mesh); mesh.position.set(p[0], p[1] + M.oy, p[2]); mesh.castShadow = mesh.receiveShadow = true; this.movers.push(M); return M; }
   // A moonstone to swing to. `land`: where the throw should put you down
   stone(x, y, z, land) { const a = { pos: new THREE.Vector3(x, y, z), kind: 'zip', label: 'Swing', r: 0, bias: -1, land, i: this.stonesL.length, get x() { return this.pos.x; }, get y() { return this.pos.y; }, get z() { return this.pos.z; } }; this.stonesL.push(a); return a; }
   useAt(x, y, z, r, label, fn, o = {}) { const u = { x, y, z, r, label, fn, on: true, ...o }; this.uses.push(u); return u; }
   use(P) { let b = null, d = 1e9; for (const u of this.uses) { if (!u.on) continue; const q = Math.hypot(u.x - P.x, u.z - P.z); if (q < u.r && Math.abs(u.y - P.y) < (u.h || 2.6) && q < d) { d = q; b = u; } } return b; }
   // Somebody to talk to
-  talker(id, o, lines) { const n = { id, name: o.name, x: o.x, y: o.y ?? this.ground.at(o.x, o.z), z: o.z, size: o.size || 1, eye: o.eye }; return this.useAt(n.x, n.y, n.z, o.r || 3.2, 'Talk', () => { const g = this.g, G = g.levels.goal(), mine = G?.who === id; g.folk.say(n, mine ? G.say : typeof lines === 'function' ? lines() : lines, { done: () => { if (mine) { g.levels.guide.good(); g.levels.bump(); } } }); }, { npc: n }); }
+  talker(id, o, lines) { const n = { id, name: o.name, x: o.x, y: o.y ?? this.ground.at(o.x, o.z), z: o.z, size: o.size || 1, eye: o.eye }; return this.useAt(n.x, n.y, n.z, o.r || 3.2, 'Talk', () => { const g = this.g, T = g.levels.talk(id); g.folk.say(n, T ? T.say : typeof lines === 'function' ? lines() : lines, { done: () => T?.done() }); }, { npc: n }); }
 
   // ---- start ----
   ready() {
@@ -43,7 +43,7 @@ export class Walk extends Stage {
 
   // ---- every little step ----
   step(dt) { this.mt = (this.mt || 0) + dt; const p = this.g.player; for (const M of this.movers) { const q = M.at(this.mt, M), dx = q[0] - M.x, dy = q[1] - M.y, dz = q[2] - M.z; if (dx || dy || dz) this.shift(M, q[0], q[1], q[2]); if (p.on === M.s && p.onGround && !p.mount) { p.pos.x += dx; p.pos.y += dy; p.pos.z += dz; p.vel.y = Math.min(p.vel.y, 0); this.ridden = M; } } }
-  shift(M, x, y, z) { const s = M.s, dx = x - M.x, dy = y - M.y, dz = z - M.z; if (Math.abs(dx) + Math.abs(dz) > 1e-6) { this.solids.remove(s); s.x += dx; s.z += dz; s.y += dy; this.solids.put(s, Math.hypot(s.hw || s.r, s.hd || 0)); } else s.y += dy; M.x = x; M.y = y; M.z = z; M.mesh.position.set(x, y, z); }
+  shift(M, x, y, z) { const s = M.s, dx = x - M.x, dy = y - M.y, dz = z - M.z; if (Math.abs(dx) + Math.abs(dz) > 1e-6) { this.solids.remove(s); s.x += dx; s.z += dz; s.y += dy; this.solids.put(s, Math.hypot(s.hw || s.r, s.hd || 0)); } else s.y += dy; M.x = x; M.y = y; M.z = z; M.mesh.position.set(x, y + M.oy, z); }
   after() {
     const g = this.g, p = g.player, P = p.pos; if (this.away) return; const w = this.water;
     if (w != null && !this.swims && !p.mount && P.y < w - .15 && p.state !== 'zip') return this.dunk(); if (P.y < (this.C.floor ?? -60)) return this.fell();
