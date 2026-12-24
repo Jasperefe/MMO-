@@ -172,15 +172,17 @@ export class Flora {
   kept(x, z) { return KEEP.some(([a, b, r]) => Math.hypot(x - a, z - b) < r); }
   clash(x, z, gap) { return this.used.some(([a, b, g]) => Math.abs(a - x) < 8 && Math.hypot(a - x, b - z) < Math.max(gap, g) * .5 + gap * .5); }
   put(geo, pts, o) {
-    if (!pts.length) return; const pair = Array.isArray(geo) ? geo : null; if (pair) geo = pair[0]; const shown = o.part < 1 ? Math.max(1, Math.round(pts.length * o.part)) : pts.length; const m = new THREE.InstancedMesh(geo, o.mat, pts.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), r = this.r, c = new THREE.Color();
+    if (!pts.length) return; const pair = Array.isArray(geo) ? geo : null; if (pair) geo = pair[0]; const shown = o.part < 1 ? Math.max(1, Math.round(pts.length * o.part)) : pts.length, all = [], tone = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), r = this.r, c = new THREE.Color();
     pts.forEach(([x, y, z], i) => {
-      const k = r.range(...(o.s || [1, 1])), ya = o.yaw != null ? o.yaw + r.range(-.35, .35) : r() * TAU; e.set(r.range(-.05, .05), ya, r.range(-.05, .05)); q.setFromEuler(e); if (o.lean) q.premultiply(LQ.setFromUnitVectors(UP, this.g.normal(x, z, LN))); M.compose(p.set(x, y - (o.sink || 0) * k, z), q, s.set(k, k * r.range(.92, 1.1), k)); const bare = y < -3 && (onPitch(x, z, 1.5 + k) || (o.dome || geo.userData.hits) && laneD(x, z) < 5 + k * (o.dome ? 1 : 2)) || Math.hypot(x + 35.2, z - 172.6) < 1.4; /* the pitch, the race course and Tansy's feet stay clear */ if (bare) M.scale(s.setScalar(0)); m.setMatrixAt(i, M);
-      if (o.tint) m.setColorAt(i, c.set(r.pick(o.tint)));
+      const k = r.range(...(o.s || [1, 1])), ya = o.yaw != null ? o.yaw + r.range(-.35, .35) : r() * TAU; e.set(r.range(-.05, .05), ya, r.range(-.05, .05)); q.setFromEuler(e); if (o.lean) q.premultiply(LQ.setFromUnitVectors(UP, this.g.normal(x, z, LN))); M.compose(p.set(x, y - (o.sink || 0) * k, z), q, s.set(k, k * r.range(.92, 1.1), k)); const bare = y < -3 && (onPitch(x, z, 1.5 + k) || (o.dome || geo.userData.hits) && laneD(x, z) < 5 + k * (o.dome ? 1 : 2)) || Math.hypot(x + 35.2, z - 172.6) < 1.4; /* the pitch, the race course and Tansy's feet stay clear */ if (bare) M.scale(s.setScalar(0)); all.push(M.clone());
+      if (o.tint) tone.push(r.pick(o.tint));
       if (bare) return; if (o.solid) this.sol.cyl(new THREE.Matrix4().makeTranslation(x, y + 2, z), o.solid * k, 5, 'tree');
       if (o.dome) this.sol.odd(geo, M, 'rock');
       if (geo.userData.hits && i < shown) for (const [t, a, b, c1, d, e1] of geo.userData.hits) { const tag = t === 'dome' || t === 'box' ? e1 : t === 'bar' ? d : c1; if (t === 'bar') this.sol.bar(a.clone().applyMatrix4(M), b.clone().applyMatrix4(M), c1 * k, tag); else { const W = new THREE.Matrix4().multiplyMatrices(M, a); t === 'cyl' ? this.sol.cyl(W, b, c1, d) : this.sol[t](W, b, c1, d, tag); } }
     });
-    m.castShadow = !!o.cast; m.receiveShadow = true; m.computeBoundingSphere(); m.count = shown; m.userData.far = o.far || 1e9; if (pair) { m.userData.lod = pair; m.userData.tree = 1; } m.matrixAutoUpdate = false; this.scene.add(m); this.sets.push(m); return m;
+    // trees are kept in groups that stand together, so the ones behind you cost nothing
+    const near = {}, last = pts.map((_, i) => i).slice(0, shown); let m; if (pair && shown > 6) for (const i of last) (near[Math.floor(pts[i][0] / 34) + "," + Math.floor(pts[i][2] / 34)] ||= []).push(i); else near.all = last;
+    for (const k in near) { const L = near[k]; m = new THREE.InstancedMesh(geo, o.mat, L.length); L.forEach((i, j) => { m.setMatrixAt(j, all[i]); if (o.tint) m.setColorAt(j, c.set(tone[i])); }); m.castShadow = !!o.cast; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.far = o.far || 1e9; if (pair) { m.userData.lod = pair; m.userData.tree = 1; } m.matrixAutoUpdate = false; this.scene.add(m); this.sets.push(m); } return m;
   }
   // One kind per square keeps the number of draw calls down; neighbouring squares get different kinds
   sow(geos, pts, o) {
