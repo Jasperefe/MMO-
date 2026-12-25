@@ -149,7 +149,7 @@ For GameDistribution: `python3 for-claude/make-zip.py . who-stole-the-sea-gamedi
 * **iPhone Safari** pauses sound until the first tap, has a bar at the top that comes and goes, and takes the graphics away when memory runs out. Free what a stage made (`Stage.free`).
 * **Never write `vh` in the CSS.** While Safari on an iPhone shows its bar, `100vh` is higher than what you see. That left an empty strip beside the loading picture. Use `calc(50*var(--vh))`, and test with `bars.mjs`.
 * **Two tunes at once are a mess.** Fade the old one out first, `change.mjs` shows it.
-* **Safari forgets marks.** Whatever you write on a gain (`v.gain.bed = ...`) is gone when no variable holds that gain. The giant wave stayed silent on iPhones because of this.
+* **Safari forgets marks.** Whatever you write on a gain (`v.gain.bed = ...`) is gone when no variable holds that gain. In Safari the recording of the giant wave never started because of this.
 * **Rushing noise covers the music.** Rides used to be as loud as their tune. When you add a stage, run `mix.mjs`.
 * **A film goes on after its level is gone.** `g.cut()` stops it, `levels.play()` calls it. Without it the Kraken's life bar turned up in level 1.
 * **A quiet test machine lies about loudness.** Measure sound on an empty page (`sound.mjs`), not beside the running game.
