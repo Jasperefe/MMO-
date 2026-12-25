@@ -42,4 +42,4 @@ He writes short messages, often from his phone. Answer in short, plain sentences
 
 ## Not tested so far
 
-Real phones other than the owner's iPhone, a gamepad, real adverts from GameDistribution (only a stand-in and their script without its servers), a real graphics card (all tests ran on a computer without one, so speed was judged by counting triangles and draw calls). Firefox 136 and Safari's engine (WebKitGTK 2.52) were tried on the start screen and one level of each world.
+Real phones other than the owner's iPhone, a gamepad, real adverts from GameDistribution (only a stand-in and their script without its servers), a real graphics card (all tests ran on a computer without one, so speed was judged by counting triangles and draw calls). Firefox 136 and Safari's engine (WebKitGTK 2.52) were tried on the start screen and one level of each world, with sound.
