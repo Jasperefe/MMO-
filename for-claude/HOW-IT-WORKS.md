@@ -12,9 +12,10 @@ Add `#stats` to the address to see frames, triangles and draw calls.
 | `lib/` | three.js 0.180 |
 | `cast.json` | bodies, faces and moves of the people. The only thing that was not made in code (made from CC0 material) |
 | `art/` | the still picture of the start screen, one small picture per world for the level map |
+| `sound/` | the recorded tunes, backgrounds and small sounds, and `CREDITS.txt` with everybody's name (section 10) |
 | `config.js` | stays empty here, so the GitHub page has no adverts. The ID only goes into the ZIP for GameDistribution (section 7) |
 
-Everything you see and hear is made in code: models with `kit.js`, surfaces in shaders (`gfx.js`), sound in `audio.js`, tunes in `songs.js`. Keep it that way. It keeps the download at about 6 MB and there are no rights to clear.
+Everything you see is made in code: models with `kit.js`, surfaces in shaders (`gfx.js`). Keep it that way: the game starts after about 4 MB. Music and most sounds are recordings that anybody may use (CC0), fetched when a world needs them.
 
 In a console the whole game is `window.wsts`. The robots use it.
 
@@ -26,6 +27,8 @@ In a console the whole game is `window.wsts`. The robots use it.
 * **The islands (levels 1 to 24):** `world.js`, `terrain.js`, `flora.js`, `props.js`, `tide.js`, `water.js`, `story.js`, `activities.js`, `boss.js`, `vehicles.js`, `crab.js`.
 * **Levels:** `levels.js` (rules, levels 1 to 24, Moon Trials), `*levels.js` for the worlds, `tokens.js` (things to collect), `guide.js` (trail of light, cards for new players), `menus.js` (level map, cards), `ui.js`.
 * **Adverts and second chances:** `portal.js` (the service), `menus.js` (`go()`, `ready()`, `adBtn()`, `offer()`), `levels.js` (`rescue()`, `carry()`, `arm()`). See section 9.
+* **Sound:** `audio.js` decides what is heard, `sounds.js` fetches and plays the recordings, `soundlist.js` is written by a script. See section 10.
+* **"Something wrong?" and the credits:** `mend.js`. Four buttons that mend things on the spot. Nothing is stored and nothing is sent (GameDistribution forbids collecting anything).
 * **Soft dark patches under feet:** `shade.js`, called from `avatar.js`.
 * **Worlds after 24:** a **stage** is a small world of its own. `stage.js` puts the islands away and brings its own ground, solids, sky and water.
 
@@ -68,7 +71,7 @@ Others: `setup`, `tick`, `end`, `intro` (a film before), `outro` (a film after),
    * `stage.move(player, dt, wx, wz, wl, live)` returning `true` takes over the movement (use it for sea drops and light feet).
 3. **Levels file** (`fleetlevels.js`): export a list and a list of extra levels. Add both in `levels.js` (`LEVELS`, `EXTRA`), the name in `CHAPTERS`, the picture in `pic(D)`.
 4. **Level map:** `worlds()` in `menus.js` needs the picture name. Make `art/w-name.webp` with `test/worlds.mjs`.
-5. **Tune:** `songs.js`. **Coach cards:** `guide.js`. **Button names:** `ui.names()` through `get names()` of the stage.
+5. **Tune:** section 10. What the place sounds like: `backs()` and `get wx()` of the stage. **Coach cards:** `guide.js`. **Button names:** `ui.names()` through `get names()` of the stage.
 6. **A robot** that can win every level (`test/xbot.js`), and add it to `test/all.mjs`.
 7. Remove the ending of the world before: `outro` and `end1` of its last level are written for "the end so far".
 
@@ -113,6 +116,12 @@ Run from the repo: `T=300 bash for-claude/test/f.sh for-claude/test/NAME.mjs ...
 | `offers.mjs 852 283 1 59`, `title.mjs` | pictures of every screen with an advert, and of the start screen in eight sizes |
 | `bars.mjs tag 852 329 393` | the loading picture on a phone whose browser bar takes part of the height (width, what you see, height without the bar) |
 | `load.mjs` | what a player sees when a file gets lost on the way: the page tries again by itself, twice, and then says so |
+| `sound.mjs [tunes] [beds] [small]` | how loud every recording is where it leaves the game |
+| `play.sound.mjs 0 1 26 40` | starts real levels and says which tune and backgrounds are heard. `LOUD=1` measures the balance between music and background, `LOST=.mp3` loses all sound files on purpose |
+| `mix.mjs [part of a name]` | every place at walking speed and at full speed: how far the tune stands in front of the background. Aim for 6 or more, 4 when something chases you |
+| `seams.mjs`, `change.mjs` | do all loops close without a jump, and does one tune end before the next begins |
+| `mend.mjs` | are the four buttons of "Something wrong?" any good |
+| `cut.mjs LEVEL 1` | leaves a level in the middle of its film and looks whether anything of the film turns up in the next one |
 | `dbg3.mjs LEVEL SECONDS EVERY "[js]"` | traces anything while the robot plays |
 
 `GAME=/some/folder` in front of a command tests another copy, for example the unpacked ZIP.
@@ -138,6 +147,10 @@ For GameDistribution: `python3 for-claude/make-zip.py . who-stole-the-sea-gamedi
 * **Never change the save keys** or the numbers of finished levels.
 * **iPhone Safari** pauses sound until the first tap, has a bar at the top that comes and goes, and takes the graphics away when memory runs out. Free what a stage made (`Stage.free`).
 * **Never write `vh` in the CSS.** While Safari on an iPhone shows its bar, `100vh` is higher than what you see. That left an empty strip beside the loading picture. Use `calc(50*var(--vh))`, and test with `bars.mjs`.
+* **Two tunes at once are a mess.** Fade the old one out first, `change.mjs` shows it.
+* **Rushing noise covers the music.** Rides used to be as loud as their tune. When you add a stage, run `mix.mjs`.
+* **A film goes on after its level is gone.** `g.cut()` stops it, `levels.play()` calls it. Without it the Kraken's life bar turned up in level 1.
+* **A quiet test machine lies about loudness.** Measure sound on an empty page (`sound.mjs`), not beside the running game.
 * **Search and replace over all files** once changed the address of the cloud save. Look at every hit.
 
 ## 9. Adverts
@@ -149,3 +162,38 @@ The owner lives off them, so they matter. His rule: **no advert that skips a lev
 * **Second chances:** once per run. `levels.js` `rescue(R)` decides which one fits, `carry(R)` puts the player back. Every kind of stage has its own `revive()` (`surf.js`, `slope.js`, `walk.js`, `cart.js`). **A new kind of stage needs one too.** Test it with `rescue.mjs`.
 * **An advert that comes late,** in the middle of a level, stops the game and ends in the pause menu. `hold()` in `portal.js` does that.
 * On GameDistribution the game also finds its ID in the address, so a ZIP without an ID shows adverts there too.
+
+## 10. Sound
+
+The owner loves the music ("Wow I like it"). It is one band in one room: harp, flute, clarinet, strings, marimba, small bells, soft drums. New tunes must belong to it.
+
+**Which tune where** (the key is the `song` of a level or stage):
+
+| Key | Where |
+|---|---|
+| none | the islands: `isles`, and its quiet sister `dusk` while the sea is away. The start screen always has `isles` |
+| `surf`, `ice`, `temple`, `cave` | the four worlds |
+| `race`, `mine` | races, the mine cart |
+| `boss`, `storm` | big fights, something chases you |
+| `glow` | secret levels |
+| `hush` | films, and where you have to be quiet |
+| `jam`, `end` | Drum mountain, the end of the story |
+
+**In the game**
+
+* `rec.tune(key)`: one tune at a time. The old one is nearly gone before the new one begins. Trying a level again does not start its tune again.
+* `rec.bed(key, loudness, speed)`: backgrounds (waves, wind, cold wind, under water, the giant wave, temple garden, cave drops, board on snow, board on water, cart on rails). Called every moment with how loud it should be, 0 stops it. A stage says what it wants in `backs()`.
+* `rec.play(key, {...})`: small sounds, all of them in `fx.mp3`. Four steps for each kind of ground, water, gulls, the crab, the chest. The villagers talk with an instrument each (`SAY` in `audio.js`).
+* Every one of these returns `false` when its file is not there. Then `audio.js` makes the sound itself, as it did before there were recordings (`songs.js` still holds the old tunes). So a lost file is never silence and never an error.
+* A file is fetched when it is wanted and dropped when memory gets tight (`tidy()`). A tune is 1 MB to load and 30 MB in memory.
+* Everything goes through one `AudioContext`. An advert or a pause stops it as a whole, so nothing can play on.
+
+**Making new ones** (Python with numpy and scipy, plus ffmpeg; run everything inside `for-claude/music/`)
+
+1. Instruments: `git clone https://github.com/sgossner/VSCO-2-CE` into that folder (3 GB, a sparse checkout of the folders named in `SETS` and `DRUMS` is enough). `studio.py` tunes every single recording and holds the band. `intune.py` measures every note the tunes use a second time and names those that are off.
+2. Write the score in `tunes.py`: chords as `'Bm | G | Em7 F#7'`, tunes as `'D5:4 F#5:2 E5:2'` (note:sixteenths, a bar adds up to 16). `python3 tunes.py ice` plays it into `ice.npy` and reports notes that rub, how far the tune stands in front, and how loud each part is.
+3. `compare.py` puts all tunes side by side: clicks, notes from outside the key, bass and treble. Stay near `tune1`.
+4. `loops.py` (backgrounds) and `fx.py` (small sounds) are built the same way from the free recordings named in `sound/CREDITS.txt`: folder `oga` holds the repos `zuujis-cc0/opengameart-sound-effect-9` to `-12`, folder `package` the npm package `game-sound-effects`.
+5. `python3 export.py ../..` writes `sound/*.mp3` and `js/soundlist.js`. The list also holds a mark for every file (`VER`), so browsers fetch a tune again when it has changed. It needs the finished `.npy` files of all tunes, so play all of them once.
+
+Rules that made it work: stay in keys that share notes with the bells and coins (D, G, E minor, B minor). Nothing in the backing may lie a half step from the tune. Drums are tuned to the key. Each mp3 has a little of its own end in front and of its beginning behind, because browsers add a bit of silence to an mp3. Nobody here can hear it, so send the owner a sample before changing much.

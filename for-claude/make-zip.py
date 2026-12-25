@@ -14,7 +14,7 @@ h = re.sub(r'<meta (property="og:|name="twitter:|name="(?:apple-)?mobile-web-app
 c = (src / 'config.js').read_text()
 if gid: c, n = re.subn(r"gameDistribution: '[^']*'", f"gameDistribution: '{gid}'", c); assert n == 1
 F = {'index.html': h, 'config.js': c, 'game.js': (T / 'game.js').read_bytes(), 'style.css': (T / 'style.css').read_bytes(), 'cast.json': (src / 'cast.json').read_bytes(), 'icon.svg': (src / 'icon.svg').read_bytes(), 'icon-180.png': (src / 'icon-180.png').read_bytes(), 'LICENSE-three.txt': (src / 'lib/LICENSE-three.txt').read_bytes()}
-for d in ('art', 'fonts'): F |= {f'{d}/{f.name}': f.read_bytes() for f in sorted((src / d).iterdir())}
+for d in ('art', 'fonts', 'sound'): F |= {f'{d}/{f.name}': f.read_bytes() for f in sorted((src / d).iterdir()) if f.suffix != '.txt'}
 out.unlink(missing_ok=True)
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for n, d in F.items(): z.writestr(n, d)

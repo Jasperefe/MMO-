@@ -1,0 +1,12 @@
+<!doctype html><title>seams</title><pre id="o">…</pre>
+<script type="module">
+// Does every loop close without a jump, whatever silence this browser puts in front of an mp3? Compares the sound at the point where it turns around with the point it goes on from.
+import { LOOP, PRE, FX } from '/js/soundlist.js';
+const rate = +(new URLSearchParams(location.search).get('rate') || 0), AC = window.AudioContext || window.webkitAudioContext, c = rate ? new AC({ sampleRate: rate }) : new AC(), out = [`${navigator.userAgent.replace(/.*(Firefox|Chrome|Version)/, '$1').slice(0, 30)} at ${c.sampleRate}`]; let bad = 0;
+const dec = b => new Promise((ok, no) => { const p = c.decodeAudioData(b, ok, no); p?.then?.(ok, no); });
+for (const k in LOOP) try {
+  const t = performance.now(), b = await dec(await (await fetch(`/sound/${k}.mp3`)).arrayBuffer()), ms = performance.now() - t, d = b.getChannelData(0), R = b.sampleRate, at = s => { const i = Math.floor(s), f = s - i; return d[i] * (1 - f) + d[i + 1] * f; }; let e = 0, n = 0; for (let i = -800; i < 2400; i++) { const x = at(PRE * R + i), y = at((PRE + LOOP[k]) * R + i); e += (x - y) ** 2; n += x * x + y * y; } const q = Math.sqrt(e / (n / 2 + 1e-12)), spare = b.duration - PRE - LOOP[k]; if (q > .6 || spare < .05) bad++; out.push(`${k.padEnd(10)} ${b.duration.toFixed(3)} s, difference ${(q * 100).toFixed(1)}%, spare ${spare.toFixed(3)} s, unpacked in ${ms.toFixed(0)} ms${q > .6 ? '  BAD' : ''}`);
+} catch (e) { bad++; out.push(`${k} FAILED ${e}`); }
+try { const b = await dec(await (await fetch('/sound/fx.mp3')).arrayBuffer()), d = b.getChannelData(0); let at = 0, m = 0; for (let i = 0; i < b.sampleRate * .29; i++) if (Math.abs(d[i]) > m) { m = Math.abs(d[i]); at = i; } const off = at / b.sampleRate - .1003; let q = 0; for (const k in FX) for (const [p, l] of FX[k]) { const a = (p + off - .004) * b.sampleRate | 0, z = (p + off + l + .026) * b.sampleRate | 0; let before = 0, inside = 0; for (let i = a - 300; i < a; i++) before = Math.max(before, Math.abs(d[i])); for (let i = a; i < z; i++) inside = Math.max(inside, Math.abs(d[i])); if (before > inside * .12 || inside < .02) { q++; } } out.push(`small sounds: click ${(off * 1000).toFixed(1)} ms late, badly cut ${q}`); if (q) bad++; } catch (e) { bad++; out.push('fx FAILED ' + e); }
+out.push(bad ? `BAD: ${bad}` : 'all loops close'); document.getElementById('o').textContent = out.join('\n'); document.title = 'done';
+</script>

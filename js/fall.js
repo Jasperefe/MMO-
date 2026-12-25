@@ -86,7 +86,8 @@ export class Fall extends Stage {
     // wind going past
     const c = g.player.pos, r = Math.random; for (let i = 0; i < 3; i++) if (r() < dt * 30) { const a = r() * TAU, q = 3 + r() * 6; g.fx.add(this.cx(this.d) + C0(a) * q, c.y - 10 - r() * 14, this.cz(this.d) + S0(a) * q, { shape: 'dot', color: r() < .5 ? '#dff4ff' : GEMS[r() * 6 | 0], size: .05 + r() * .05, life: 1.4, glow: .9, a: .8, v: [0, 2, 0], fade: 5 }); }
   }
-  hear(a, set) { set(a.surf.v.gain, 0, .3); set(a.wash.v.gain, 0, .3); set(a.under.v.gain, 0, .3); set(a.wind.v.gain, .06 + clamp((this.v - 8) / 18) * .20, .3); set(a.wind.F.frequency, 260 + this.v * 22, .2); set(a.rush.v.gain, clamp((this.v - 10) / 16) * .26, .2); set(a.rush.F.frequency, 400 + this.v * 34, .2); set(a.roar.v.gain, 0, .3); }
+  backs() { return { drips: [.45] }; }
+  hear(a, set) { set(a.surf.v.gain, 0, .3); set(a.wash.v.gain, 0, .3); set(a.under.v.gain, 0, .3); set(a.wind.v.gain, .05 + clamp((this.v - 8) / 18) * .10, .3); set(a.wind.F.frequency, 260 + this.v * 22, .2); set(a.rush.v.gain, clamp((this.v - 10) / 16) * .12, .2); set(a.rush.F.frequency, 400 + this.v * 34, .2); set(a.roar.v.gain, 0, .3); }
 }
 // ---- laying out a pit ----
 export class Pit {

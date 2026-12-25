@@ -170,7 +170,8 @@ export class Surf extends Stage {
     if (this.C.wet && r() < n * .9) { const c = g.cam.position; fx.add(c.x + 6 + r() * 14, c.y + 5 + r() * 3, c.z + (r() - .5) * 16, { shape: 'streak', color: '#cfe8ea', size: .30, life: .35, a: .32, rot: .25, v: [V - 6, -26, 3] }); }
     if (this.C.wet) { this.zapT = (this.zapT ?? 3) - dt; if (this.zapT < 0) { this.zapT = 4 + r() * 7; this.zapA = 1; g.audio.boom(.3); } this.zapA = damp(this.zapA || 0, 0, 7, dt); U.uFlash.value = this.zapA * .35; }
   }
-  hear(a, set) { const s = this.s, V = this.v; set(a.surf.v.gain, .05, .2); set(a.wash.v.gain, .05 + Math.abs(this.w) * .012, .1); set(a.under.v.gain, this.tubeT > 0 ? .22 : 0, .2); set(a.wind.v.gain, .03 + (this.air ? .06 : 0), .2); set(a.rush.v.gain, clamp((V - 8) / 26) * .30 + (this.boost > 0 ? .12 : 0), .12); set(a.rush.F.frequency, 480 + V * 42, .15); set(a.roar.v.gain, .16 + .75 * Math.exp(-Math.max(s, 0) / 10), .2); set(a.roar.F.frequency, 210 + 620 * Math.exp(-Math.max(s, 0) / 12), .2); }
+  backs() { return { ridewater: [this.air ? .02 : .15 + Math.min(.2, Math.abs(this.w) * .022), .86 + this.v * .011] }; }
+  hear(a, set) { const s = this.s, V = this.v; set(a.surf.v.gain, .05, .2); set(a.wash.v.gain, .05 + Math.abs(this.w) * .012, .1); set(a.under.v.gain, this.tubeT > 0 ? .16 : 0, .2); set(a.wind.v.gain, .03 + (this.air ? .06 : 0), .2); set(a.rush.v.gain, clamp((V - 8) / 26) * .12 + (this.boost > 0 ? .06 : 0), .12); set(a.rush.F.frequency, 480 + V * 42, .15); set(a.roar.v.gain, .08 + .46 * Math.exp(-Math.max(s, 0) / 10), .2); set(a.roar.F.frequency, 210 + 620 * Math.exp(-Math.max(s, 0) / 12), .2); }
 }
 function g0(S, dt, c) { const g = S.g; S.fv = damp(S.fv ?? 70, 74, 4, dt); c.fov = S.fv; g.rig.cur = 6; g.rig.yaw = PI / 2; g.post.speed = damp(g.post.speed, .45, 3, dt); }
 const _y = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0);

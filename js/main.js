@@ -21,6 +21,7 @@ import { LOOK0, crescent, QF } from './avatar.js';
 import { Levels, LEVELS } from './levels.js';
 import { Portal } from './portal.js';
 import './menus.js';
+import './mend.js';
 import { loadCast } from './cast.js';
 import { Clatter, Urchin } from './crab.js';
 import { Boss } from './boss.js';
@@ -167,6 +168,8 @@ class Game {
   }
   endTalk() { this.back = this.talkCam = null; if (this.rig.cine?.hold) this.rig.release(); }
   cine(keys, done, o = {}) { this.mode = 'cine'; document.body.classList.add('cine'); this.rig.play(keys, () => { this.mode = 'play'; this.skippable = null; document.body.classList.remove('cine'); this.input.end(); done?.(); }, o); }
+  // Whatever film is running stops here, and what was to come after it does not come
+  cut() { if (this.rig.cine) this.rig.release(); if (this.skippable || this.fxT) U.uWake.value = 0; this.skippable = this.fxT = this.scr = null; document.body.classList.remove('cine'); }
   // Hold something up for everybody to see
   hold(m, s, t, done) { const p = this.player; this.held && this.scene.remove(this.held.m); this.scene.add(m); m.scale.setScalar(s); this.held = { m, t: 0, T: t, s, done }; if (!p.mount) { p.frozen = true; p.av.play('hold', t); p.yaw = this.rig.yaw + Math.PI; } }
 
@@ -244,7 +247,7 @@ class Game {
   giftPay(n) { return [20, 25, 30, 40, 50, 60, 100][n % 7]; }
   takeGift(o, times) { this.save.gift = { d: o.k, n: o.day }; this.earn(o.pay * times); }
   earn(n) { const s = this.save; s.bank += n; s.total += n; this.ui.bank(); this.audio.coin(); this.dirty = true; s.at = Date.now(); store.set(KEY, s); this.cloud?.(s); }
-  whistle() { const f = this.save.flags; if (this.race.on || this.levels.run) return; if (!f.whistle && !f.crab) return this.ui.toast('Tansy in the village has a whistle for you', 'info'); this.audio.chirp(1.4); this.player.av.play('ring', .4); const wet = this.tide.phase !== 2; if (wet && f.whistle && this.boat.call()) return this.ui.toast('Here she comes', 'info'); if (f.crab && this.player.mount !== this.crab && this.crab.call()) return; this.ui.toast(wet ? 'Stand near deep water to call the boat' : f.crab ? 'Skitter cannot get here' : 'Nobody comes. Make friends with a giant crab on the seabed first.', 'info'); }
+  whistle() { const f = this.save.flags; if (this.race.on || this.levels.run) return; if (!f.whistle && !f.crab) return this.ui.toast('Tansy in the village has a whistle for you', 'info'); this.audio.whistle(); this.player.av.play('ring', .4); const wet = this.tide.phase !== 2; if (wet && f.whistle && this.boat.call()) return this.ui.toast('Here she comes', 'info'); if (f.crab && this.player.mount !== this.crab && this.crab.call()) return; this.ui.toast(wet ? 'Stand near deep water to call the boat' : f.crab ? 'Skitter cannot get here' : 'Nobody comes. Make friends with a giant crab on the seabed first.', 'info'); }
   keysOn() { addEventListener('keydown', e => { if (e.repeat || e.target.closest?.('input')) return; if (e.code === 'KeyT') this.act('whistle'); if (e.code === 'Enter' && this.mode === 'play' && this.net.on) { e.preventDefault(); this.ui.chat(true); } }); this.input.unlocked = () => { if (this.mode === 'play' && !this.ui.typing) this.act('menu'); }; }
 
   // ---- one frame ----
@@ -298,6 +301,8 @@ try {
   await g.boot(bar); clearInterval(creep); load.hidden = true; $('start').hidden = false; $('title').classList.add('live'); for (const [id, ic, t] of [['lvls', 'levels', 'Levels'], ['free', 'compass', 'Explore'], ['opts', 'cog', 'Options'], ['gift', 'gift', 'Daily gift']]) $(id).append(icon(ic, 24), t);
   const L = g.levels, label = () => { const n = L.top, end = n > L.total; $('play').lastChild.textContent = !g.had ? '' : end ? 'Moon Trials' : `Level ${n}: ${L.def(n).name}`; $('lvls').hidden = !g.had; $('free').hidden = n < 4; $('gift').hidden = !g.gift(); const k = Math.floor(back() * 100); $('tag').textContent = back1 ? 'The picture is back. Carry on where you were.' : k >= 100 ? 'All of it is back. For now.' : k ? `${k}% of the sea is back.` : 'It was here yesterday.'; logo.style.setProperty('--sea', back()); }; label(); g.relabel = label;
   $('play').onclick = () => g.play(L.now); $('lvls').onclick = () => { g.audio.start(); g.ui.levels(); }; $('free').onclick = () => g.play(0); $('opts').onclick = () => { g.audio.start(); g.ui.menu(); }; $('gift').onclick = () => { g.audio.start(); g.ui.gift(); };
+  // Sound may only begin after a touch: the first one anywhere starts it, later ones bring it back when the phone has put it away
+  const wake = () => { const a = g.audio; if (g.halt || document.hidden) return; if (!a.ok) a.start(); else if (a.c.state !== 'running') a.c.resume?.(); }; for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, wake, { capture: true, passive: true }); g.audio.rec.warm('isles', 'fx');
   // Played sideways: upright, a phone is asked to turn and the game waits
   const up = matchMedia('(orientation: portrait) and (pointer: coarse)'), hand = () => { const v = up.matches && Math.min(innerWidth, innerHeight) < 700; $('turn').hidden = !v; g.wait('upright', v); }; up.addEventListener('change', hand); addEventListener('resize', hand); hand(); try { screen.orientation?.lock?.('landscape').catch(() => { }); } catch { }
   if (location.hash === '#stats') (await import('./stats.js')).stats(g);

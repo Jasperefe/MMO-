@@ -1,2 +1,7 @@
 shots/
 node_modules/
+__pycache__/
+for-claude/music/*/
+for-claude/music/*.npy
+for-claude/music/*.wav
+for-claude/music/*.mp3

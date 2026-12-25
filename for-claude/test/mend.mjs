@@ -1,0 +1,13 @@
+// "Something wrong?": does being stuck, slow or silent really get better? node for-claude/test/mend.mjs
+import { level } from './lv.mjs';
+const b = await level(74, { w: 640, h: 300, opt: { q: 'high' } }), st = () => b.ev(() => { const g = wsts, p = g.player; return { at: p.pos.toArray().map(v => +v.toFixed(1)), run: g.levels.run?.n, state: g.levels.run?.state, t: +(g.levels.run?.t || 0).toFixed(1), mode: g.mode, frozen: p.frozen, hp: p.hp, trail: p.trail.length }; });
+const press = async i => { await b.ev(() => wsts.act('menu')); await b.p.waitForTimeout(300); /* a person is not faster than this: the mouse comes free first */ await b.ev(i => { wsts.ui.wrong(); document.querySelectorAll('.mend')[i].click(); }, i); };
+await b.begin(); 
+for (const n of [2, 5, 14, 40, 52, 65, 27, 38]) {
+  await b.play(n); await b.key('KeyW', true); await b.run(4); await b.key('KeyW', false); const a = await st(); await press(0); for (let i = 0; i < 20; i++) { await b.p.waitForTimeout(60); await b.run(.1); } const c = await st(); await press(0); for (let i = 0; i < 20; i++) { await b.p.waitForTimeout(60); await b.run(.1); } const d = await st(); const m = (q, r) => Math.hypot(q.at[0] - r.at[0], q.at[2] - r.at[2]).toFixed(1); await b.key('KeyW', true); await b.run(1.5); await b.key('KeyW', false); const e = await st();
+  console.log(`level ${n}: ${a.trail} places kept | first press moved ${m(a, c)} m, same try ${c.run === n && c.t >= a.t}, can play ${c.mode === 'play' && !c.frozen} | second press moved ${m(c, d)} m, can play ${d.mode === 'play' && !d.frozen} | walks on ${m(d, e)} m`);
+}
+await b.ev(() => wsts.levels.roam()); await b.p.waitForTimeout(1500); await b.run(1); await b.key('KeyW', true); await b.run(4); await b.key('KeyW', false); const a = await st(); await press(0); await b.p.waitForTimeout(900); await b.run(.5); const c = await st(); console.log('exploring:', JSON.stringify(a.at), 'to', JSON.stringify(c.at), c.mode, c.frozen);
+const q = () => b.ev(() => [wsts.opt.q, wsts.qn].join(' ')); const L = [await q()]; for (let i = 0; i < 3; i++) { await press(1); L.push(await q()); await b.ev(() => wsts.ui.close()); } console.log('slower computer:', L.join(' -> '));
+await b.ev(() => { wsts.opt.sfx = 0; wsts.opt.music = 0; wsts.audio.setVol('music', 0); wsts.audio.start(); }); await b.p.waitForTimeout(500); const old = await b.ev(() => { window.oldC = wsts.audio.c; return wsts.audio.c.state; }); await press(2); await b.p.waitForTimeout(1500); console.log('silent:', old, '->', await b.ev(() => JSON.stringify({ fresh: wsts.audio.c !== window.oldC, old: window.oldC.state, now: wsts.audio.c.state, sfx: wsts.audio.sfx.gain.value, music: wsts.audio.mus2.gain.value })));
+await b.done();

@@ -21,6 +21,7 @@ export class Flip extends Walk {
   get names() { return { hit: this.C.mute ? null : 'Bell' }; }
   get keepHit() { return !this.C.mute; }
   bound(P, V) { this.map.bound ? this.map.bound(this, P, V) : super.bound(P, V); }
+  backs() { return { leaves: [.55] }; }
   feel(P, on) { if (this.water - P.y > .05) return 'water'; return on ? (on.tag === 'raft' || on.tag === 'dock' ? 'wood' : 'stone') : 'sand'; }
   get high() { return this.to === 1; }
   lay() {

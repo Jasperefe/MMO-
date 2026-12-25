@@ -1,0 +1,20 @@
+Who Stole the Sea? - whose recordings you hear
+
+MUSIC
+All tunes were written for this game. They are played on recorded instruments from
+VSCO 2 Community Edition by Versilian Studios, recorded by Sam Gossner and Simon Dalzell (Ivy Audio).
+http://vis.versilstudios.net/vsco-community.html   https://github.com/sgossner/VSCO-2-CE   (CC0 1.0)
+
+SOUNDS (all CC0 1.0, cut, mixed and changed for this game)
+Kenney                Impact Sounds, RPG Audio                    https://kenney.nl
+qubodup               Beach Ocean Waves; 20 Rustles of dry leaves https://opengameart.org/content/beach-ocean-waves
+rubberduck            40 CC0 water / splash / slime SFX           https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+Rango Mango           Solo Seagull Sound Effects                  https://opengameart.org/content/solo-seagull-sound-effects
+isaiah658             Ambient Bird Sounds                         https://opengameart.org/content/ambient-bird-sounds
+IgnasD                Wind                                        https://opengameart.org/content/wind
+Vehicle               Tinysized SFX; Accessory SFX Library        https://opengameart.org/content/fantasy-accessory-sfx-library
+jcpmcdonald           Skippy Fish Water Sound Collection          https://opengameart.org/content/skippy-fish-water-sound-collection
+BMacZero              Bubble Sound Effects                        https://opengameart.org/content/bubble-sound-effects
+themightyglider       Shovel Sound                                https://opengameart.org/content/shovel-sound
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

@@ -50,7 +50,7 @@ export class Folk {
       n.av.lookAt = near || talk || n.id === 'pip' && d < 14 ? n.look3.set(p.x, p.y + 1.45, p.z) : null; n.acc += dt; const cd = Math.hypot(n.x - C.x, n.z - C.z); if (cd > 26 && (this.fr + n.o0) % (cd > 55 ? 4 : 2)) continue; n.av.update(Math.min(n.acc, .1), n.x, n.y, n.z, n.yaw, { state: n.sit ? 'sit' : sp ? 'run' : 'idle', speed: sp }); n.acc = 0;
     }
   }
-  say(n, lines, o = {}) { const g = this.g; this.with = n; g.player.frozen = true; const p = g.player; if (n && !p.mount) p.yaw = Math.atan2(n.x - p.pos.x, n.z - p.pos.z); if (n) g.frameTalk(n); g.audio.voice(n ? n.name.length * 37 % 9 : 4); g.ui.talk(n?.name || o.name || '', lines, { ...o, voice: n ? n.name.length * 37 % 9 : 4, done: c => { this.with = null; g.player.frozen = false; g.endTalk(); o.done?.(c); } }); }
+  say(n, lines, o = {}) { const g = this.g; this.with = n; g.player.frozen = true; const p = g.player; if (n && !p.mount) p.yaw = Math.atan2(n.x - p.pos.x, n.z - p.pos.z); if (n) g.frameTalk(n); g.audio.voice(n ? n.name.length * 37 % 9 : 4, n?.id); g.ui.talk(n?.name || o.name || '', lines, { ...o, voice: n ? n.name.length * 37 % 9 : 4, done: c => { this.with = null; g.player.frozen = false; g.endTalk(); o.done?.(c); } }); }
   talk(n) {
     const g = this.g, s = g.save, low = g.tide.phase === 2, L = s.lenses, S = (l, o) => this.say(n, l, o), nl = Object.keys(L).length;
     g.stat('talks'); const q = g.levels.talk(n.id); if (q) return S(q.say, { done: q.done }); switch (n.id) {
